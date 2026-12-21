@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { User } from "../../types/auth";
 import { Etablissement, Niveau, Classe, Matiere } from "../../types/structure";
+import { get, post, patch, del } from "../../services/api";
 import {
   DashboardIcon,
   SchoolIcon,
@@ -20,8 +21,6 @@ import {
 } from "../../components/icons";
 import "./DirectorDashboard.css";
 
-const API_URL = "http://localhost:3000";
-
 interface DirectorDashboardProps {
   user: User | null;
   onLogout: () => void;
@@ -31,13 +30,13 @@ export default function DirectorDashboard({
   user,
   onLogout,
 }: DirectorDashboardProps) {
-  const token = localStorage.getItem("token") || "";
   const etablissementId =
     typeof user?.etablissement === "object"
       ? user.etablissement?.id
       : user?.etablissement;
 
   const [activeMenu, setActiveMenu] = useState("dashboard");
+  const [selectedYear, setSelectedYear] = useState("2026-2027");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [openSubMenus, setOpenSubMenus] = useState<Record<string, boolean>>({
     gestionEcole: true,
@@ -84,6 +83,13 @@ export default function DirectorDashboard({
   const [admissions, setAdmissions] = useState<any[]>([]);
   const [selectedAdmission, setSelectedAdmission] = useState<any | null>(null);
   const [assignClassId, setAssignClassId] = useState("");
+  const [activities, setActivities] = useState<any[]>([]);
+  const [events, setEvents] = useState<any[]>([]);
+  const [notation, setNotation] = useState<any | null>(null);
+  const [notationForm, setNotationForm] = useState({
+    mode: "DEFAUT",
+    seuilRattrapage: 10,
+  });
 
   const [etabForm, setEtabForm] = useState({
     nom: "",
@@ -130,157 +136,75 @@ export default function DirectorDashboard({
 
   useEffect(() => {
     if (etablissementId) loadAllData();
-  }, [etablissementId]);
+  }, [etablissementId, selectedYear]);
 
   const loadAllData = async () => {
     setLoading(true);
     setError("");
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
 
     try {
-      const etabRes = await fetch(
-        `${API_URL}/etablissement/${etablissementId}`,
-        { headers },
+      const etabData = await get<Etablissement>(
+        `/etablissement/${etablissementId}`,
       );
-      if (etabRes.ok) {
-        const etabData = await etabRes.json();
-        setEtab(etabData);
-        setEtabForm({
-          nom: etabData.nom || "",
-          adresse: etabData.adresse || "",
-          telephone: etabData.telephone || "",
-          email: etabData.email || "",
-          type: etabData.type || "ECOLE",
-          fraisInscription: etabData.tarifs?.fraisInscription || 0,
-          fraisReinscription: etabData.tarifs?.fraisReinscription || 0,
-        });
-      }
-
-      const nivRes = await fetch(`${API_URL}/niveau`, { headers });
-      if (nivRes.ok) {
-        const allNiveaux = await nivRes.json();
-        setNiveaux(
-          allNiveaux.filter((n: any) => n.etablissementId === etablissementId),
-        );
-      }
-
-      const classRes = await fetch(`${API_URL}/classe`, { headers });
-      if (classRes.ok) setClasses(await classRes.json());
-
-      const matRes = await fetch(`${API_URL}/matiere`, { headers });
-      if (matRes.ok) {
-        const allMatieres = await matRes.json();
-        setMatieres(
-          allMatieres.filter((m: any) => m.etablissementId === etablissementId),
-        );
-      }
-
-      const statsRes = await fetch(`${API_URL}/dashboard/stats`, { headers });
-      if (statsRes.ok) {
-        const statsData = await statsRes.json();
-        setStats((prev) => ({ ...prev, ...statsData }));
-      } else {
-        // endpoint isn't live yet, use placeholder numbers so the layout still makes sense
-        setStats({
-          totalEleves: 142,
-          totalProfesseurs: 18,
-          totalClasses: 8,
-          tauxAbsenteisme: 4.2,
-          demandesEnAttente: 5,
-        });
-      }
-
-      const staffRes = await fetch(`${API_URL}/utilisateurs`, { headers });
-      if (staffRes.ok) {
-        const allUsers = await staffRes.json();
-        setStaff(
-          allUsers.filter(
-            (u: any) =>
-              u.etablissementId === etablissementId ||
-              u.etablissement === etablissementId,
-          ),
-        );
-      } else {
-        setStaff([
-          {
-            id: "1",
-            nom: "Dupont",
-            prenom: "Jean",
-            email: "jean.dupont@iris.fr",
-            role: "PROFESSEUR",
-            telephone: "0601020304",
-          },
-          {
-            id: "2",
-            nom: "Lemoine",
-            prenom: "Sophie",
-            email: "sophie.lemoine@iris.fr",
-            role: "SECRETAIRE",
-            telephone: "0605060708",
-          },
-          {
-            id: "3",
-            nom: "Martin",
-            prenom: "Pierre",
-            email: "pierre.martin@iris.fr",
-            role: "COMPTABLE",
-            telephone: "0609101112",
-          },
-        ]);
-      }
-
-      const admissionsRes = await fetch(`${API_URL}/eleves/admissions`, {
-        headers,
+      setEtab(etabData);
+      setEtabForm({
+        nom: etabData.nom || "",
+        adresse: etabData.adresse || "",
+        telephone: etabData.telephone || "",
+        email: etabData.email || "",
+        type: etabData.type || "ECOLE",
+        fraisInscription: (etabData.tarifs as any)?.fraisInscription || 0,
+        fraisReinscription: (etabData.tarifs as any)?.fraisReinscription || 0,
       });
-      if (admissionsRes.ok) {
-        const pending = await admissionsRes.json();
-        setAdmissions(pending);
-        setStats((prev) => ({ ...prev, demandesEnAttente: pending.length }));
-      } else {
-        const mockAdmissions = [
-          {
-            id: "e1",
-            nom: "Dubois",
-            prenom: "Léo",
-            email: "leo.dubois@mail.com",
-            dateNaissance: "2015-04-12",
-            telephoneParent: "0612345678",
-            parentNom: "Claire Dubois",
-            statut: "EN_ATTENTE",
-          },
-          {
-            id: "e2",
-            nom: "Fournier",
-            prenom: "Hugo",
-            email: "hugo.fournier@mail.com",
-            dateNaissance: "2016-08-22",
-            telephoneParent: "0687654321",
-            parentNom: "Amélie Fournier",
-            statut: "EN_ATTENTE",
-          },
-          {
-            id: "e3",
-            nom: "Martin",
-            prenom: "Sophie",
-            email: "sophie.martin@mail.com",
-            dateNaissance: "2015-11-05",
-            telephoneParent: "0699887766",
-            parentNom: "Lucas Martin",
-            statut: "EN_ATTENTE",
-          },
-        ];
-        setAdmissions(mockAdmissions);
-        setStats((prev) => ({
-          ...prev,
-          demandesEnAttente: mockAdmissions.length,
-        }));
+
+      const [allNiveaux, allClasses, allMatieres, statsData, allUsers] =
+        await Promise.all([
+          get<Niveau[]>(`/niveau?etablissementId=${etablissementId}`),
+          get<any[]>(
+            `/classe?etablissementId=${etablissementId}&anneeScolaire=${selectedYear}`,
+          ),
+          get<Matiere[]>(`/matiere?etablissementId=${etablissementId}`),
+          get<any>(`/dashboard/stats?etablissementId=${etablissementId}`),
+          get<any[]>(`/utilisateur?etablissementId=${etablissementId}`),
+        ]);
+
+      setNiveaux(allNiveaux);
+      setClasses(
+        allClasses.map((c) => ({
+          ...c,
+          effectif: c._count?.eleves ?? c.effectif ?? 0,
+        })),
+      );
+      setMatieres(allMatieres);
+      setStats((prev) => ({ ...prev, ...statsData }));
+      setStaff(allUsers);
+
+      const [pending, acts, evts, notationData] = await Promise.all([
+        get<any[]>(`/eleve/admissions?etablissementId=${etablissementId}`),
+        get<any[]>(`/dashboard/activities?etablissementId=${etablissementId}`),
+        get<any[]>(`/dashboard/events?etablissementId=${etablissementId}`),
+        get<any>(
+          `/parametre-notation/etablissement/${etablissementId}`,
+        ).catch(() => null),
+      ]);
+
+      setAdmissions(pending);
+      setActivities(acts);
+      setEvents(evts);
+      setNotation(notationData);
+      if (notationData) {
+        setNotationForm({
+          mode: notationData.mode || "DEFAUT",
+          seuilRattrapage: Number(notationData.seuilRattrapage ?? 10),
+        });
       }
+      setStats((prev) => ({ ...prev, demandesEnAttente: pending.length }));
     } catch (err) {
-      console.error(err);
-      setError("Impossible de charger les données de la direction.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Impossible de charger les données de la direction.",
+      );
     } finally {
       setLoading(false);
     }
@@ -290,16 +214,11 @@ export default function DirectorDashboard({
     e.preventDefault();
     setError("");
     setSuccess("");
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
 
     try {
-      const res = await fetch(`${API_URL}/etablissement/${etablissementId}`, {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify({
+      const updated = await patch<Etablissement, Etablissement>(
+        `/etablissement/${etablissementId}`,
+        {
           nom: etabForm.nom,
           adresse: etabForm.adresse,
           telephone: etabForm.telephone,
@@ -309,17 +228,12 @@ export default function DirectorDashboard({
             fraisInscription: Number(etabForm.fraisInscription),
             fraisReinscription: Number(etabForm.fraisReinscription),
           },
-        }),
-      });
-
-      if (res.ok) {
-        setSuccess("L'établissement a été mis à jour avec succès.");
-        setEtab(await res.json());
-      } else {
-        setError("Erreur lors de la mise à jour de l'établissement.");
-      }
-    } catch {
-      setError("Erreur de connexion.");
+        },
+      );
+      setSuccess("L'établissement a été mis à jour avec succès.");
+      setEtab(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur de connexion.");
     }
   };
 
@@ -328,33 +242,19 @@ export default function DirectorDashboard({
     if (!newLevel.nom) return;
     setError("");
     setSuccess("");
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
 
     try {
-      const res = await fetch(`${API_URL}/niveau`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          etablissementId,
-          nom: newLevel.nom,
-          cycle: newLevel.cycle || undefined,
-          ordre: Number(newLevel.ordre),
-        }),
+      const added = await post<any, Niveau>("/niveau", {
+        etablissementId,
+        nom: newLevel.nom,
+        cycle: newLevel.cycle || undefined,
+        ordre: Number(newLevel.ordre),
       });
-
-      if (res.ok) {
-        const added = await res.json();
-        setNiveaux((prev) => [...prev, added]);
-        setNewLevel({ nom: "", cycle: "", ordre: 1 });
-        setSuccess("Niveau ajouté avec succès.");
-      } else {
-        setError("Erreur lors de la création du niveau.");
-      }
-    } catch {
-      setError("Erreur réseau.");
+      setNiveaux((prev) => [...prev, added]);
+      setNewLevel({ nom: "", cycle: "", ordre: 1 });
+      setSuccess("Niveau ajouté avec succès.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur réseau.");
     }
   };
 
@@ -363,33 +263,18 @@ export default function DirectorDashboard({
     if (!newClass.nom || !newClass.niveauId) return;
     setError("");
     setSuccess("");
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
 
     try {
-      const res = await fetch(`${API_URL}/classe`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          niveauId: newClass.niveauId,
-          nom: newClass.nom,
-          anneeScolaire: newClass.anneeScolaire,
-          effectif: Number(newClass.effectif) || 0,
-        }),
+      const added = await post<any, Classe>("/classe", {
+        niveauId: newClass.niveauId,
+        nom: newClass.nom,
+        anneeScolaire: selectedYear,
       });
-
-      if (res.ok) {
-        const added = await res.json();
-        setClasses((prev) => [...prev, added]);
-        setNewClass((prev) => ({ ...prev, nom: "", effectif: 0 }));
-        setSuccess("Classe ajoutée avec succès.");
-      } else {
-        setError("Erreur lors de la création de la classe.");
-      }
-    } catch {
-      setError("Erreur réseau.");
+      setClasses((prev) => [...prev, { ...added, effectif: 0 }]);
+      setNewClass((prev) => ({ ...prev, nom: "" }));
+      setSuccess("Classe ajoutée avec succès.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur réseau.");
     }
   };
 
@@ -398,33 +283,19 @@ export default function DirectorDashboard({
     if (!newMatiere.nom) return;
     setError("");
     setSuccess("");
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
 
     try {
-      const res = await fetch(`${API_URL}/matiere`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          etablissementId,
-          nom: newMatiere.nom,
-          code: newMatiere.code || undefined,
-          coefficient: Number(newMatiere.coefficient),
-        }),
+      const added = await post<any, Matiere>("/matiere", {
+        etablissementId,
+        nom: newMatiere.nom,
+        code: newMatiere.code || undefined,
+        coefficient: Number(newMatiere.coefficient),
       });
-
-      if (res.ok) {
-        const added = await res.json();
-        setMatieres((prev) => [...prev, added]);
-        setNewMatiere({ nom: "", code: "", coefficient: 1 });
-        setSuccess("Matière ajoutée avec succès.");
-      } else {
-        setError("Erreur lors de la création de la matière.");
-      }
-    } catch {
-      setError("Erreur réseau.");
+      setMatieres((prev) => [...prev, added]);
+      setNewMatiere({ nom: "", code: "", coefficient: 1 });
+      setSuccess("Matière ajoutée avec succès.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur réseau.");
     }
   };
 
@@ -433,40 +304,22 @@ export default function DirectorDashboard({
     if (!newStaff.email || !newStaff.nom || !newStaff.prenom) return;
     setError("");
     setSuccess("");
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
 
     try {
-      const res = await fetch(`${API_URL}/auth/register`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ ...newStaff, etablissementId }),
-      });
-
-      if (res.ok) {
-        const added = await res.json();
-        setStaff((prev) => [...prev, added.user || added]);
-        setNewStaff({
-          nom: "",
-          prenom: "",
-          email: "",
-          password: "Password123!",
-          role: "PROFESSEUR",
-          telephone: "",
-        });
-        setSuccess("Nouveau membre du personnel ajouté avec succès.");
-      } else {
-        setError("Erreur lors de l'ajout du membre du personnel.");
-      }
-    } catch {
-      // API not reachable — keep it usable in demo/offline mode
-      setStaff((prev) => [
-        ...prev,
-        { id: Math.random().toString(), ...newStaff },
-      ]);
-      setSuccess("Membre ajouté (Mode Simulation).");
+      const result = await post<any, any>(
+        "/auth/register",
+        {
+          nom: newStaff.nom,
+          prenom: newStaff.prenom,
+          email: newStaff.email,
+          telephone: newStaff.telephone || undefined,
+          role: newStaff.role,
+          etablissementId,
+          motDePasse: newStaff.password,
+        },
+        false,
+      );
+      setStaff((prev) => [...prev, result.utilisateur || result]);
       setNewStaff({
         nom: "",
         prenom: "",
@@ -475,6 +328,13 @@ export default function DirectorDashboard({
         role: "PROFESSEUR",
         telephone: "",
       });
+      setSuccess("Nouveau membre du personnel ajouté avec succès.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Erreur lors de l'ajout du membre du personnel.",
+      );
     }
   };
 
@@ -490,26 +350,16 @@ export default function DirectorDashboard({
   const handleSaveEditNiveau = async (id: string) => {
     setError("");
     setSuccess("");
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
     try {
-      const res = await fetch(`${API_URL}/niveau/${id}`, {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify(editNiveauForm),
-      });
-      if (res.ok) {
-        const updated = await res.json();
-        setNiveaux((prev) => prev.map((n) => (n.id === id ? updated : n)));
-        setEditNiveauId(null);
-        setSuccess("Niveau mis à jour avec succès.");
-      } else {
-        setError("Erreur lors de la mise à jour du niveau.");
-      }
-    } catch {
-      setError("Erreur réseau.");
+      const updated = await patch<any, Niveau>(
+        `/niveau/${id}`,
+        editNiveauForm,
+      );
+      setNiveaux((prev) => prev.map((n) => (n.id === id ? updated : n)));
+      setEditNiveauId(null);
+      setSuccess("Niveau mis à jour avec succès.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur réseau.");
     }
   };
 
@@ -519,19 +369,12 @@ export default function DirectorDashboard({
     setError("");
     setSuccess("");
     try {
-      const res = await fetch(`${API_URL}/niveau/${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        setNiveaux((prev) => prev.filter((n) => n.id !== id));
-        setClasses((prev) => prev.filter((c) => c.niveauId !== id));
-        setSuccess("Niveau supprimé avec succès.");
-      } else {
-        setError("Erreur lors de la suppression du niveau.");
-      }
-    } catch {
-      setError("Erreur réseau.");
+      await del(`/niveau/${id}`);
+      setNiveaux((prev) => prev.filter((n) => n.id !== id));
+      setClasses((prev) => prev.filter((c) => c.niveauId !== id));
+      setSuccess("Niveau supprimé avec succès.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur réseau.");
     }
   };
 
@@ -548,26 +391,16 @@ export default function DirectorDashboard({
   const handleSaveEditClasse = async (id: string) => {
     setError("");
     setSuccess("");
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
     try {
-      const res = await fetch(`${API_URL}/classe/${id}`, {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify(editClasseForm),
-      });
-      if (res.ok) {
-        const updated = await res.json();
-        setClasses((prev) => prev.map((c) => (c.id === id ? updated : c)));
-        setEditClasseId(null);
-        setSuccess("Classe mise à jour avec succès.");
-      } else {
-        setError("Erreur lors de la mise à jour de la classe.");
-      }
-    } catch {
-      setError("Erreur réseau.");
+      const updated = await patch<any, Classe>(
+        `/classe/${id}`,
+        editClasseForm,
+      );
+      setClasses((prev) => prev.map((c) => (c.id === id ? updated : c)));
+      setEditClasseId(null);
+      setSuccess("Classe mise à jour avec succès.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur réseau.");
     }
   };
 
@@ -576,18 +409,11 @@ export default function DirectorDashboard({
     setError("");
     setSuccess("");
     try {
-      const res = await fetch(`${API_URL}/classe/${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        setClasses((prev) => prev.filter((c) => c.id !== id));
-        setSuccess("Classe supprimée avec succès.");
-      } else {
-        setError("Erreur lors de la suppression de la classe.");
-      }
-    } catch {
-      setError("Erreur réseau.");
+      await del(`/classe/${id}`);
+      setClasses((prev) => prev.filter((c) => c.id !== id));
+      setSuccess("Classe supprimée avec succès.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur réseau.");
     }
   };
 
@@ -603,26 +429,16 @@ export default function DirectorDashboard({
   const handleSaveEditMatiere = async (id: string) => {
     setError("");
     setSuccess("");
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
     try {
-      const res = await fetch(`${API_URL}/matiere/${id}`, {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify(editMatiereForm),
-      });
-      if (res.ok) {
-        const updated = await res.json();
-        setMatieres((prev) => prev.map((m) => (m.id === id ? updated : m)));
-        setEditMatiereId(null);
-        setSuccess("Matière mise à jour avec succès.");
-      } else {
-        setError("Erreur lors de la mise à jour de la matière.");
-      }
-    } catch {
-      setError("Erreur réseau.");
+      const updated = await patch<any, Matiere>(
+        `/matiere/${id}`,
+        editMatiereForm,
+      );
+      setMatieres((prev) => prev.map((m) => (m.id === id ? updated : m)));
+      setEditMatiereId(null);
+      setSuccess("Matière mise à jour avec succès.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur réseau.");
     }
   };
 
@@ -631,18 +447,11 @@ export default function DirectorDashboard({
     setError("");
     setSuccess("");
     try {
-      const res = await fetch(`${API_URL}/matiere/${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        setMatieres((prev) => prev.filter((m) => m.id !== id));
-        setSuccess("Matière supprimée avec succès.");
-      } else {
-        setError("Erreur lors de la suppression de la matière.");
-      }
-    } catch {
-      setError("Erreur réseau.");
+      await del(`/matiere/${id}`);
+      setMatieres((prev) => prev.filter((m) => m.id !== id));
+      setSuccess("Matière supprimée avec succès.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur réseau.");
     }
   };
 
@@ -653,37 +462,68 @@ export default function DirectorDashboard({
     }
     setError("");
     setSuccess("");
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    };
 
     try {
-      const res = await fetch(`${API_URL}/eleves/${admissionId}/valider`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ classeId: assignClassId }),
-      });
-
-      if (res.ok) {
-        setAdmissions((prev) => prev.filter((a) => a.id !== admissionId));
-        setSelectedAdmission(null);
-        setAssignClassId("");
-        setSuccess("L'élève a été inscrit et affecté à la classe avec succès.");
-        loadAllData();
-      } else {
-        setError("Erreur lors de la validation de l'inscription.");
-      }
-    } catch {
+      await post(`/eleve/${admissionId}/valider`, { classeId: assignClassId });
       setAdmissions((prev) => prev.filter((a) => a.id !== admissionId));
       setSelectedAdmission(null);
       setAssignClassId("");
-      setSuccess("Inscription validée avec succès (Mode Simulation).");
-      setStats((prev) => ({
-        ...prev,
-        totalEleves: prev.totalEleves + 1,
-        demandesEnAttente: prev.demandesEnAttente - 1,
-      }));
+      setSuccess("L'élève a été inscrit et affecté à la classe avec succès.");
+      loadAllData();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Erreur lors de la validation de l'inscription.",
+      );
+    }
+  };
+
+  const handleRefuseAdmission = async (admissionId: string) => {
+    const motif = window.prompt("Motif du refus (facultatif) :") || "";
+    setError("");
+    setSuccess("");
+
+    try {
+      await patch(`/eleve/${admissionId}`, {
+        statutInscription: "NON_INSCRIT",
+        ...(motif ? { motifRefus: motif } : {}),
+      });
+      setAdmissions((prev) => prev.filter((a) => a.id !== admissionId));
+      setSelectedAdmission(null);
+      setSuccess("La demande a été refusée et archivée.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur lors du refus.");
+    }
+  };
+
+  const handleSaveNotation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    try {
+      if (notation?.id) {
+        const updated = await patch<any, any>(
+          `/parametre-notation/${notation.id}`,
+          {
+            mode: notationForm.mode,
+            seuilRattrapage: Number(notationForm.seuilRattrapage),
+          },
+        );
+        setNotation(updated);
+      } else {
+        const created = await post<any, any>("/parametre-notation", {
+          etablissementId,
+          typeEtablissement: etab?.type || "ECOLE",
+          mode: notationForm.mode,
+          seuilRattrapage: Number(notationForm.seuilRattrapage),
+        });
+        setNotation(created);
+      }
+      setSuccess("Paramètres de notation enregistrés.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur lors de l'enregistrement.");
     }
   };
 
@@ -833,7 +673,10 @@ export default function DirectorDashboard({
               </svg>
             </button>
             <div className="year-selector">
-              <select defaultValue="2026-2027">
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(e.target.value)}
+              >
                 <option value="2025-2026">Année Scolaire 2025-2026</option>
                 <option value="2026-2027">Année Scolaire 2026-2027</option>
               </select>
@@ -958,20 +801,69 @@ export default function DirectorDashboard({
                       <h3>Informations Établissement</h3>
                       <div className="etab-quick-info">
                         <p>
-                          <strong>Nom :</strong> {etab?.nom || "École Les Iris"}
+                          <strong>Nom :</strong> {etab?.nom || "—"}
                         </p>
                         <p>
-                          <strong>Type :</strong> {etab?.type || "ECOLE"}
+                          <strong>Type :</strong> {etab?.type || "—"}
                         </p>
                         <p>
                           <strong>Frais d'inscription :</strong>{" "}
-                          {etab?.tarifs?.fraisInscription || 0} AR
+                          {(etab?.tarifs as any)?.fraisInscription || 0} AR
                         </p>
                         <p>
                           <strong>Frais de réinscription :</strong>{" "}
-                          {etab?.tarifs?.fraisReinscription || 0} AR
+                          {(etab?.tarifs as any)?.fraisReinscription || 0} AR
                         </p>
                       </div>
+                    </div>
+                  </div>
+
+                  <div className="dashboard-sections-grid">
+                    <div className="dash-section-card">
+                      <h3>Activités récentes</h3>
+                      {activities.length === 0 ? (
+                        <p className="empty-text">
+                          Aucune activité récente.
+                        </p>
+                      ) : (
+                        <div className="items-list">
+                          {activities.slice(0, 5).map((activity) => (
+                            <div key={activity.id} className="list-item-row">
+                              <div className="item-main">
+                                <strong>{activity.message}</strong>
+                                <span className="badge-sub">
+                                  {activity.type}
+                                </span>
+                              </div>
+                              <span className="badge-item">
+                                {new Date(activity.date).toLocaleDateString("fr-FR")}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="dash-section-card">
+                      <h3>Échéances à venir</h3>
+                      {events.length === 0 ? (
+                        <p className="empty-text">
+                          Aucune échéance programmée.
+                        </p>
+                      ) : (
+                        <div className="items-list">
+                          {events.slice(0, 5).map((event) => (
+                            <div key={event.id} className="list-item-row">
+                              <div className="item-main">
+                                <strong>{event.title}</strong>
+                              </div>
+                              <span className="badge-item">
+                                {event.date} {event.time}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </motion.div>
@@ -1127,6 +1019,9 @@ export default function DirectorDashboard({
                         <h3>Gestion des Classes</h3>
                       </div>
                       <form onSubmit={handleAddClass} className="compact-form">
+                        <p className="form-hint">
+                          Année scolaire : <strong>{selectedYear}</strong>
+                        </p>
                         <div className="form-group-row">
                           <input
                             type="text"
@@ -1208,18 +1103,6 @@ export default function DirectorDashboard({
                                     placeholder="Année"
                                     style={{ width: 110 }}
                                   />
-                                  <input
-                                    type="number"
-                                    value={editClasseForm.effectif}
-                                    onChange={(e) =>
-                                      setEditClasseForm({
-                                        ...editClasseForm,
-                                        effectif: Number(e.target.value),
-                                      })
-                                    }
-                                    placeholder="Effectif"
-                                    style={{ width: 80 }}
-                                  />
                                   <div className="inline-edit-actions">
                                     <button
                                       className="btn-icon save"
@@ -1250,6 +1133,9 @@ export default function DirectorDashboard({
                                   <div className="item-actions">
                                     <span className="badge-item">
                                       Année: {cls.anneeScolaire}
+                                    </span>
+                                    <span className="badge-item">
+                                      Effectif: {cls.effectif}
                                     </span>
                                     <button
                                       className="btn-icon edit"
@@ -1338,6 +1224,12 @@ export default function DirectorDashboard({
                           min="1"
                           required
                         />
+                      </div>
+                      <div className="form-field">
+                        <p className="form-hint">
+                          Les matières sont communes à l'établissement (pas
+                          d'association par niveau dans le schéma actuel).
+                        </p>
                       </div>
                       <div className="form-action-btn">
                         <button type="submit" className="btn btn-primary">
@@ -1703,6 +1595,18 @@ export default function DirectorDashboard({
                                 />{" "}
                                 Valider l'inscription
                               </button>
+                              <button
+                                className="btn btn-secondary"
+                                onClick={() =>
+                                  handleRefuseAdmission(selectedAdmission.id)
+                                }
+                              >
+                                <CloseIcon
+                                  size={16}
+                                  style={{ marginRight: "6px" }}
+                                />{" "}
+                                Refuser
+                              </button>
                             </div>
                           </div>
                         </div>
@@ -1840,6 +1744,53 @@ export default function DirectorDashboard({
                     <div className="form-submit-row-right">
                       <button type="submit" className="btn btn-primary">
                         Enregistrer les paramètres
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="settings-section-divider">
+                    <h4>Paramètres de notation</h4>
+                  </div>
+                  <form
+                    onSubmit={handleSaveNotation}
+                    className="large-form-settings"
+                  >
+                    <div className="form-grid-two">
+                      <div className="form-field">
+                        <label>Mode de notation</label>
+                        <select
+                          value={notationForm.mode}
+                          onChange={(e) =>
+                            setNotationForm({
+                              ...notationForm,
+                              mode: e.target.value,
+                            })
+                          }
+                        >
+                          <option value="DEFAUT">Par défaut</option>
+                          <option value="CREATIF">Créatif</option>
+                        </select>
+                      </div>
+                      <div className="form-field">
+                        <label>Seuil de rattrapage / 20</label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="20"
+                          step="0.5"
+                          value={notationForm.seuilRattrapage}
+                          onChange={(e) =>
+                            setNotationForm({
+                              ...notationForm,
+                              seuilRattrapage: Number(e.target.value),
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div className="form-submit-row-right">
+                      <button type="submit" className="btn btn-primary">
+                        Enregistrer la notation
                       </button>
                     </div>
                   </form>

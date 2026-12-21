@@ -26,7 +26,7 @@ export class CreateMatiereDto {
 
   @ApiPropertyOptional({ example: 2, default: 1 })
   @IsNumber()
-  @Min(0)
+  @Min(1)
   @IsOptional()
   coefficient?: number;
 }

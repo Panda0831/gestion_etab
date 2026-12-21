@@ -11,8 +11,11 @@ export class MatiereService {
     return this.prisma.matiere.create({ data: createMatiereDto });
   }
 
-  findAll() {
-    return this.prisma.matiere.findMany({ include: { etablissement: true } });
+  findAll(etablissementId?: string) {
+    return this.prisma.matiere.findMany({
+      where: etablissementId ? { etablissementId } : undefined,
+      include: { etablissement: true },
+    });
   }
 
   async findOne(id: string) {

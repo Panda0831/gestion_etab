@@ -1,12 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
-
-const API_URL = "http://localhost:3000";
+import { get } from "../services/api";
 
 export interface DashboardStats {
   totalEleves: number;
   totalProfesseurs: number;
   totalClasses: number;
   tauxAbsenteisme: number;
+  demandesEnAttente?: number;
 }
 
 export interface RecentActivity {
@@ -14,7 +14,6 @@ export interface RecentActivity {
   type: "inscription" | "absence" | "note" | "evenement";
   message: string;
   date: string;
-  icon: string;
 }
 
 export interface CalendarEvent {
@@ -33,7 +32,10 @@ interface UseDashboardReturn {
   error: string;
 }
 
-export function useDashboard(token: string): UseDashboardReturn {
+export function useDashboard(
+  _token: string,
+  etablissementId?: string,
+): UseDashboardReturn {
   const [stats, setStats] = useState<DashboardStats>({
     totalEleves: 0,
     totalProfesseurs: 0,
@@ -45,46 +47,24 @@ export function useDashboard(token: string): UseDashboardReturn {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json",
-  };
+  const suffix = etablissementId
+    ? `?etablissementId=${etablissementId}`
+    : "";
 
   const fetchStats = useCallback(async () => {
-    try {
-      const res = await fetch(`${API_URL}/dashboard/stats`, { headers });
-      if (res.ok) {
-        const data = await res.json();
-        setStats(data);
-      }
-    } catch {
-      // endpoint may not exist yet
-    }
-  }, [token]);
+    const data = await get<DashboardStats>(`/dashboard/stats${suffix}`);
+    setStats(data);
+  }, [suffix]);
 
   const fetchActivities = useCallback(async () => {
-    try {
-      const res = await fetch(`${API_URL}/dashboard/activities`, { headers });
-      if (res.ok) {
-        const data = await res.json();
-        setActivities(data);
-      }
-    } catch {
-      // endpoint may not exist yet
-    }
-  }, [token]);
+    const data = await get<RecentActivity[]>(`/dashboard/activities${suffix}`);
+    setActivities(data);
+  }, [suffix]);
 
   const fetchEvents = useCallback(async () => {
-    try {
-      const res = await fetch(`${API_URL}/dashboard/events`, { headers });
-      if (res.ok) {
-        const data = await res.json();
-        setEvents(data);
-      }
-    } catch {
-      // endpoint may not exist yet
-    }
-  }, [token]);
+    const data = await get<CalendarEvent[]>(`/dashboard/events${suffix}`);
+    setEvents(data);
+  }, [suffix]);
 
   useEffect(() => {
     const loadAll = async () => {

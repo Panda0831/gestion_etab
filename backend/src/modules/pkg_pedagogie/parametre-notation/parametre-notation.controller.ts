@@ -27,6 +27,11 @@ export class ParametreNotationController {
     return this.parametreNotationService.findAll();
   }
 
+  @Get('etablissement/:etablissementId')
+  findByEtablissement(@Param('etablissementId') etablissementId: string) {
+    return this.parametreNotationService.findByEtablissement(etablissementId);
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.parametreNotationService.findOne(id);

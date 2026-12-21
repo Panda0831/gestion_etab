@@ -1017,6 +1017,13 @@
 }
 
 /* Conservé à l'identique : d'autres pages s'appuient sur cette classe. */
+.form-hint {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+
 .empty-text {
   margin: 0;
   padding: 20px 0;

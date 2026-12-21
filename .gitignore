@@ -55,6 +55,8 @@ pnpm-debug.log*
 uploads/
 media/
 storage/
+!backend/src/storage/
+!backend/src/storage/minio.service.ts
 temp/
 tmp/
 

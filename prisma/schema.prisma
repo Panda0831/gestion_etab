@@ -275,6 +275,7 @@ model Eleve {
   lieuNaissance     String?           @map("lieu_naissance") @db.VarChar(255)
   sexe              Sexe?
   statutInscription StatutInscription @default(EN_ATTENTE) @map("statut_inscription")
+  motifRefus        String?           @map("motif_refus") @db.Text
 
   utilisateur    Utilisateur             @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
   classe         Classe?                 @relation(fields: [classeId], references: [id], onDelete: SetNull)

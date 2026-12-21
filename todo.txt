@@ -21,8 +21,8 @@ Légende :
 [x] Contrôle d'accès par rôle : RolesGuard global + décorateur @Roles
 [x] Configuration centralisée (ConfigModule / .env / .env.example)
 [x] Client API frontend (frontend/src/services/api.ts : get / post / patch, gestion token & 401)
-[~]docker-compose.yml (Postgres, Redis) — vérifier le démarrage complet de la stack
-[ ] Migration initiale versionnée + seed de référence (prisma/migrations, prisma/seed.ts)
+[x]docker-compose.yml (Postgres, Redis, MinIO) — variables MinIO/Bucket documentées dans .env.example
+[ ] Migration initiale versionnée + seed de référence (prisma/migrations, prisma/seed.ts) — PRÉREQUIS : prisma db push (ajout de Eleve.motifRefus)
 [ ] Scripts utilitaires npm (lint, format, test, db:seed) documentés dans install.md
 [ ] Normalisation de la gestion d'erreurs (filtre d'exception global, codes HTTP cohérents)
 [ ] Validation DTO systématique (class-validator) + whitelist / transform
@@ -46,7 +46,7 @@ Légende :
 [ ] Gestion complète des Niveaux (Création, lecture, modification, suppression)
 [ ] Gestion complète des Classes (Création, lecture, modification, suppression, affectation au niveau)
 [ ] Gestion des Matières (Création, coefficients, association)
-[~] Vérifier les écrans déjà présents dans DirectorDashboard.tsx (menus "structure" et "matieres")
+[x] Écrans "structure" et "matieres" du DirectorDashboard branchés sur l'API (CRUD + filtrage établissement)
 [ ] Emploi du temps : création des créneaux par classe/matière/professeur, conflits horaires
 [ ] Fournitures scolaires : liste par niveau, quantités, publication aux parents
 
@@ -54,22 +54,22 @@ Légende :
 [ ] Liste et recherche du personnel (Secrétaires, Comptables, Professeurs)
 [ ] Formulaire d'ajout / invitation de nouveau personnel avec choix de rôle
 [ ] Affectation des professeurs aux matières et classes
-[~] Vérifier l'écran "personnel" déjà présent dans DirectorDashboard.tsx
+[x] Écran "personnel" branché sur /utilisateur + /auth/register (motDePasse), simulations retirées
 [ ] Pointage des professeurs (arrivée/départ, statut Présent/Absent/Retard) + historique
 
 --- Étape 5 : Gestion des Inscriptions / Admissions -------------------------
 [ ] Interface de validation des demandes d'inscription / réinscription en attente
 [ ] Attribution d'une classe lors de la validation
 [ ] Notification de l'état d'avancement aux parents/élèves
-[~] Vérifier l'écran "inscriptions" déjà présent dans DirectorDashboard.tsx
-[ ] Refus motivé d'une demande + archive des dossiers traités
+[x] Écran "inscriptions" branché sur /eleve/admissions et /eleve/:id/valider
+[x] Refus motivé d'une demande + archive des dossiers traités (motifRefus)
 [ ] Import/export des listes d'élèves par classe (CSV)
 
 --- Étape 6 : Paramètres de l'Établissement & Tarification ------------------
 [ ] Formulaire de modification des infos de l'établissement
 [ ] Configuration des frais (Inscription, Réinscription)
 [ ] Paramètres de notation (mode DEFAUT / CREATIF, seuil de rattrapage, règles de calcul)
-[~] Vérifier l'écran "parametres" déjà présent dans DirectorDashboard.tsx
+[x] Écran "parametres" branché : tarifs enregistrés via DTO + paramètres de notation (mode, seuil)
 
 --- Étape 7 : Pilotage & reporting (à ajouter) ------------------------------
 [ ] Graphiques d'évolution des inscriptions sur l'année scolaire

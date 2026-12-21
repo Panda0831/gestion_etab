@@ -9,7 +9,7 @@ export class EtablissementService {
 
   async create(createEtablissementDto: CreateEtablissementDto) {
     return this.prisma.etablissement.create({
-      data: createEtablissementDto,
+      data: createEtablissementDto as any,
     });
   }
 
@@ -33,7 +33,7 @@ export class EtablissementService {
     await this.findOne(id);
     return this.prisma.etablissement.update({
       where: { id },
-      data: updateEtablissementDto,
+      data: updateEtablissementDto as any,
     });
   }
 

@@ -7,7 +7,7 @@ import {
   getClasses, getMatieres, createCours, updateCours,
   getCoursById, uploadMedias, deleteMedia,
 } from "../../services/pedagogieService";
-import Combobox from "../../components/Combobox";
+import Combobox from "../../components/ComboBox";
 import FilePicker from "../../components/FilePicker";
 import MediaViewer from "../../components/MediaViewer";
 import "./CoursEleve.css";

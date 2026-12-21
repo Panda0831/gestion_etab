@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
 } from '@nestjs/common';
 import { ClasseService } from './classe.service';
 import { CreateClasseDto } from './dto/create-classe.dto';
@@ -23,8 +24,11 @@ export class ClasseController {
 
   @Public()
   @Get()
-  findAll() {
-    return this.classeService.findAll();
+  findAll(
+    @Query('etablissementId') etablissementId?: string,
+    @Query('anneeScolaire') anneeScolaire?: string,
+  ) {
+    return this.classeService.findAll(etablissementId, anneeScolaire);
   }
 
   @Get(':id')

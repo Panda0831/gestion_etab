@@ -67,6 +67,64 @@ export class EleveService {
     };
   }
 
+  async findAdmissions(etablissementId?: string) {
+    const admissions = await this.prisma.eleve.findMany({
+      where: {
+        statutInscription: 'EN_ATTENTE',
+        ...(etablissementId
+          ? { utilisateur: { etablissementId } }
+          : {}),
+      },
+      include: {
+        utilisateur: true,
+        classe: true,
+        parent: { include: { utilisateur: true } },
+      },
+      orderBy: { matricule: 'desc' },
+    });
+
+    return admissions.map((eleve) => ({
+      id: eleve.id,
+      nom: eleve.utilisateur.nom,
+      prenom: eleve.utilisateur.prenom,
+      email: eleve.utilisateur.email,
+      telephone: eleve.utilisateur.telephone,
+      telephoneParent: eleve.parent?.utilisateur?.telephone ?? null,
+      parentNom: eleve.parent
+        ? `${eleve.parent.utilisateur.prenom} ${eleve.parent.utilisateur.nom}`
+        : null,
+      dateNaissance: eleve.dateNaissance?.toISOString().slice(0, 10) ?? null,
+      matricule: eleve.matricule,
+      statut: eleve.statutInscription,
+      classeId: eleve.classeId,
+      createdAt: new Date().toISOString(),
+    }));
+  }
+
+  async validerInscription(id: string, classeId: string) {
+    const eleve = await this.findOne(id);
+
+    const classe = await this.prisma.classe.findUnique({
+      where: { id: classeId },
+      include: { niveau: true },
+    });
+    if (!classe) throw new NotFoundException(`Classe ${classeId} introuvable`);
+
+    const updated = await this.prisma.eleve.update({
+      where: { id },
+      data: {
+        classeId,
+        statutInscription: 'INSCRIT',
+      },
+      include: { utilisateur: true, classe: true },
+    });
+
+    return {
+      ...updated,
+      message: `Élève inscrit et affecté à la classe ${classe.nom}`,
+    };
+  }
+
   async findOne(id: string) {
     const eleve = await this.prisma.eleve.findUnique({
       where: { id },

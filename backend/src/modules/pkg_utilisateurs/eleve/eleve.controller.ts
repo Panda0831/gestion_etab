@@ -12,6 +12,7 @@ import { EleveService } from './eleve.service';
 import { CreateEleveDto } from './dto/create-eleve.dto';
 import { UpdateEleveDto } from './dto/update-eleve.dto';
 import { Public } from '../../pkg_auth/decorators/public.decorator';
+import { ValiderInscriptionDto } from './dto/valider-inscription.dto';
 
 @Controller('eleve')
 export class EleveController {
@@ -38,6 +39,19 @@ export class EleveController {
       classeId,
       statutInscription,
     );
+  }
+
+  @Get('admissions')
+  findAdmissions(@Query('etablissementId') etablissementId?: string) {
+    return this.eleveService.findAdmissions(etablissementId);
+  }
+
+  @Post(':id/valider')
+  validerInscription(
+    @Param('id') id: string,
+    @Body() dto: ValiderInscriptionDto,
+  ) {
+    return this.eleveService.validerInscription(id, dto.classeId);
   }
 
   @Get(':id')

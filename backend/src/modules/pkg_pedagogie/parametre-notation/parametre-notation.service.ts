@@ -21,6 +21,13 @@ export class ParametreNotationService {
     });
   }
 
+  async findByEtablissement(etablissementId: string) {
+    return this.prisma.parametreNotation.findUnique({
+      where: { etablissementId },
+      include: { etablissement: true },
+    });
+  }
+
   async findOne(id: string) {
     const item = await this.prisma.parametreNotation.findUnique({
       where: { id },

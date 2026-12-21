@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { UtilisateurService } from './utilisateur.service';
@@ -27,8 +28,8 @@ export class UtilisateurController {
 
   @Get()
   @ApiOperation({ summary: 'Récupérer tous les utilisateurs' })
-  findAll() {
-    return this.utilisateurService.findAll();
+  findAll(@Query('etablissementId') etablissementId?: string) {
+    return this.utilisateurService.findAll(etablissementId);
   }
 
   @Get(':id')

@@ -14,6 +14,7 @@ import { PkgPaiementModule } from './modules/pkg_paiement/pkg-paiement.module';
 import { PkgPersistenceModule } from './modules/pkg_persistence/pkg-persistence.module';
 import { PkgIntegrationExterneModule } from './modules/pkg_integration_externe/pkg-integration-externe.module';
 import { PkgAuthModule } from './modules/pkg_auth/pkg-auth.module';
+import { PkgDashboardModule } from './modules/pkg_dashboard/pkg-dashboard.module';
 import { JwtAuthGuard } from './modules/pkg_auth/guards/jwt-auth.guard';
 import { RolesGuard } from './modules/pkg_auth/guards/roles.guard';
 
@@ -22,6 +23,7 @@ import { RolesGuard } from './modules/pkg_auth/guards/roles.guard';
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
     PkgAuthModule,
+    PkgDashboardModule,
     PkgUtilisateursModule,
     PkgStructureScolaireModule,
     PkgPedagogieModule,

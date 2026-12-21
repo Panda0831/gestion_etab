@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getClubsEvenementByUtilisateur } from "../../services/ClubEvenementService";
+import { getClubsEvenementByUtilisateur } from "../../services/clubEvenementService";
 import { get, post, del } from "../../services/api";
 import { User } from "../../types/auth";
 import "./MesClubs.css";

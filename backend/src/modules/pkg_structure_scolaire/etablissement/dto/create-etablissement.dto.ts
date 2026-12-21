@@ -3,6 +3,7 @@ import {
   IsEnum,
   IsEmail,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
 } from 'class-validator';
@@ -56,4 +57,16 @@ export class CreateEtablissementDto {
   })
   @IsEnum(TypeEtablissement)
   type: TypeEtablissement;
+
+  @ApiPropertyOptional({
+    example: { fraisInscription: 150000, fraisReinscription: 100000 },
+    description: 'Grille tarifaire (JSON)',
+  })
+  @IsObject()
+  @IsOptional()
+  tarifs?: {
+    fraisInscription?: number;
+    fraisReinscription?: number;
+    [key: string]: unknown;
+  };
 }

@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { NiveauService } from './niveau.service';
@@ -25,8 +26,8 @@ export class NiveauController {
 
   @Get()
   @ApiOperation({ summary: 'Récupérer tous les niveaux scolaires' })
-  findAll() {
-    return this.niveauService.findAll();
+  findAll(@Query('etablissementId') etablissementId?: string) {
+    return this.niveauService.findAll(etablissementId);
   }
 
   @Get(':id')

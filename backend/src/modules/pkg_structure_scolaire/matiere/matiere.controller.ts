@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
 } from '@nestjs/common';
 import { MatiereService } from './matiere.service';
 import { CreateMatiereDto } from './dto/create-matiere.dto';
@@ -21,8 +22,8 @@ export class MatiereController {
   }
 
   @Get()
-  findAll() {
-    return this.matiereService.findAll();
+  findAll(@Query('etablissementId') etablissementId?: string) {
+    return this.matiereService.findAll(etablissementId);
   }
 
   @Get(':id')

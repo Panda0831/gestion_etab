@@ -304,7 +304,14 @@ function StatCard({ label, value, icon, color, bg, suffix }: StatCardProps) {
 
 function Home({ user }: HomeProps) {
   const token = localStorage.getItem("token") || "";
-  const { stats, activities, events, loading } = useDashboard(token);
+  const etablissementId =
+    typeof user?.etablissement === "object"
+      ? user.etablissement?.id
+      : user?.etablissement;
+  const { stats, activities, events, loading } = useDashboard(
+    token,
+    etablissementId,
+  );
 
   const now = new Date();
   const greeting =

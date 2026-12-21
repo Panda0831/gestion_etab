@@ -13,8 +13,9 @@ export class NiveauService {
     });
   }
 
-  async findAll() {
+  async findAll(etablissementId?: string) {
     return this.prisma.niveau.findMany({
+      where: etablissementId ? { etablissementId } : undefined,
       include: {
         etablissement: { select: { id: true, nom: true } },
         classes: true,

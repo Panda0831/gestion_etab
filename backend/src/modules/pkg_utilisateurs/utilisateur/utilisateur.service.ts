@@ -24,8 +24,9 @@ export class UtilisateurService {
     return this.sanitize(user);
   }
 
-  async findAll() {
+  async findAll(etablissementId?: string) {
     const users = await this.prisma.utilisateur.findMany({
+      where: etablissementId ? { etablissementId } : undefined,
       orderBy: { createdAt: 'desc' },
       include: {
         etablissement: {

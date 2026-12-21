@@ -11,8 +11,17 @@ export class ClasseService {
     return this.prisma.classe.create({ data: createClasseDto });
   }
 
-  findAll() {
-    return this.prisma.classe.findMany({ include: { niveau: true } });
+  findAll(etablissementId?: string, anneeScolaire?: string) {
+    return this.prisma.classe.findMany({
+      where: {
+        ...(etablissementId ? { niveau: { etablissementId } } : {}),
+        ...(anneeScolaire ? { anneeScolaire } : {}),
+      },
+      include: {
+        niveau: true,
+        _count: { select: { eleves: true } },
+      },
+    });
   }
 
   async findOne(id: string) {
