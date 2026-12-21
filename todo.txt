@@ -1,28 +1,223 @@
-=== TO-DO LIST : ESPACE DIRECTION (DIRECTEUR) ===
+================================================================================
+= TODO LIST COMPLÈTE — SYSTÈME DE GESTION D'ÉTABLISSEMENT SCOLAIRE            =
+================================================================================
+Pile : NestJS + Prisma + PostgreSQL + Redis + Socket.io + React/Vite
+Mis à jour le : 2026-12-21
 
-[x] Étape 1 : Authentification et Redirection
-    [x] Configurer la redirection spécifique après Login pour le rôle DIRECTEUR
-    [x] Personnaliser la NavBar pour afficher uniquement les onglets du Directeur
+Légende :
+  [x] Terminé et vérifié
+  [~] Existe mais à finaliser / à vérifier (code présent, fonctionnel à valider)
+  [ ] À faire
 
-[x] Étape 2 : Tableau de Bord du Directeur (DirectorDashboard)
-    [x] Interface d'accueil (Statistiques globales, activités récentes de l'établissement)
-    [x] Intégration d'indicateurs de performance (élèves, professeurs, inscriptions en attente)
+================================================================================
+= 0. FONDATIONS & TRANSVERSE                                                  =
+================================================================================
 
-[ ] Étape 3 : Structure Académique (Niveaux, Classes, Matières)
-    [ ] Gestion complète des Niveaux (Création, lecture, modification, suppression)
-    [ ] Gestion complète des Classes (Création, lecture, modification, suppression, affectation au niveau)
-    [ ] Gestion des Matières (Création, coefficients, association)
+[x] Schéma de base de données complet (prisma/schema.prisma : 27 modèles, enums, index, contraintes)
+[x] Génération des modules NestJS (9 packages / 33 ressources : controller + service + dto + specs)
+[x] Enregistrement de tous les packages dans app.module.ts
+[x] PrismaModule (PrismaService) et connexion PostgreSQL
+[x] Authentification de base : JWT + Passport (pkg_auth), JwtAuthGuard global
+[x] Contrôle d'accès par rôle : RolesGuard global + décorateur @Roles
+[x] Configuration centralisée (ConfigModule / .env / .env.example)
+[x] Client API frontend (frontend/src/services/api.ts : get / post / patch, gestion token & 401)
+[~]docker-compose.yml (Postgres, Redis) — vérifier le démarrage complet de la stack
+[ ] Migration initiale versionnée + seed de référence (prisma/migrations, prisma/seed.ts)
+[ ] Scripts utilitaires npm (lint, format, test, db:seed) documentés dans install.md
+[ ] Normalisation de la gestion d'erreurs (filtre d'exception global, codes HTTP cohérents)
+[ ] Validation DTO systématique (class-validator) + whitelist / transform
+[ ] middlewares sécurité : helmet, throttler, CORS configuré par environnement
+[ ] Journalisation structurée (nestjs-pino / pino-http) et corrélation des requêtes
+[ ] AuditLog : intercepteur transversal qui trace toute opération sensible (création/modification/suppression)
 
-[ ] Étape 4 : Gestion du Personnel & Enseignants
-    [ ] Liste et recherche du personnel (Secrétaires, Comptables, Professeurs)
-    [ ] Formulaire d'ajout / invitation de nouveau personnel avec choix de rôle
-    [ ] Affectation des professeurs aux matières et classes
+================================================================================
+= 1. ESPACE DIRECTION (DIRECTEUR)                                             =
+================================================================================
 
-[ ] Étape 5 : Gestion des Inscriptions / Admissions
-    [ ] Interface de validation des demandes d'inscription / réinscription en attente
-    [ ] Attribution d'une classe lors de la validation
-    [ ] Notification de l'état d'avancement aux parents/élèves
+--- Étape 1 : Authentification et Redirection -------------------------------
+[x] Configurer la redirection spécifique après Login pour le rôle DIRECTEUR
+[x] Personnaliser la NavBar pour afficher uniquement les onglets du Directeur
 
-[ ] Étape 6 : Paramètres de l'Établissement & Tarification
-    [ ] Formulaire de modification des infos de l'établissement
-    [ ] Configuration des frais (Inscription, Réinscription)
+--- Étape 2 : Tableau de Bord du Directeur (DirectorDashboard) --------------
+[x] Interface d'accueil (Statistiques globales, activités récentes de l'établissement)
+[x] Intégration d'indicateurs de performance (élèves, professeurs, inscriptions en attente)
+
+--- Étape 3 : Structure Académique (Niveaux, Classes, Matières) -------------
+[ ] Gestion complète des Niveaux (Création, lecture, modification, suppression)
+[ ] Gestion complète des Classes (Création, lecture, modification, suppression, affectation au niveau)
+[ ] Gestion des Matières (Création, coefficients, association)
+[~] Vérifier les écrans déjà présents dans DirectorDashboard.tsx (menus "structure" et "matieres")
+[ ] Emploi du temps : création des créneaux par classe/matière/professeur, conflits horaires
+[ ] Fournitures scolaires : liste par niveau, quantités, publication aux parents
+
+--- Étape 4 : Gestion du Personnel & Enseignants ----------------------------
+[ ] Liste et recherche du personnel (Secrétaires, Comptables, Professeurs)
+[ ] Formulaire d'ajout / invitation de nouveau personnel avec choix de rôle
+[ ] Affectation des professeurs aux matières et classes
+[~] Vérifier l'écran "personnel" déjà présent dans DirectorDashboard.tsx
+[ ] Pointage des professeurs (arrivée/départ, statut Présent/Absent/Retard) + historique
+
+--- Étape 5 : Gestion des Inscriptions / Admissions -------------------------
+[ ] Interface de validation des demandes d'inscription / réinscription en attente
+[ ] Attribution d'une classe lors de la validation
+[ ] Notification de l'état d'avancement aux parents/élèves
+[~] Vérifier l'écran "inscriptions" déjà présent dans DirectorDashboard.tsx
+[ ] Refus motivé d'une demande + archive des dossiers traités
+[ ] Import/export des listes d'élèves par classe (CSV)
+
+--- Étape 6 : Paramètres de l'Établissement & Tarification ------------------
+[ ] Formulaire de modification des infos de l'établissement
+[ ] Configuration des frais (Inscription, Réinscription)
+[ ] Paramètres de notation (mode DEFAUT / CREATIF, seuil de rattrapage, règles de calcul)
+[~] Vérifier l'écran "parametres" déjà présent dans DirectorDashboard.tsx
+
+--- Étape 7 : Pilotage & reporting (à ajouter) ------------------------------
+[ ] Graphiques d'évolution des inscriptions sur l'année scolaire
+[ ] Taux de réussite / moyennes par classe, matière et période
+[ ] État des paiements (encaissés / en attente / annulés)
+[ ] Export PDF du rapport annuel de l'établissement
+
+================================================================================
+= 2. UTILISATEURS & RÔLES (6 RÔLES)                                           =
+================================================================================
+
+[x] Modèles Prisma : Utilisateur, Parent, Eleve, Pointage
+[x] CRUD backend Utilisateur / Parent / Eleve / Pointage (controller + service + dto)
+[~]Page frontend /eleves (ListeEleve.tsx : filtres, pagination, changement de statut)
+[ ] Écran "Mon profil" : modification nom, prénom, téléphone, mot de passe
+[ ] Authentification : mot de passe oublié / réinitialisation par email
+[ ] Invitation par email avec lien de création de compte (rôle présélectionné)
+[ ] Activation / désactivation d'un compte (champ actif) + date de dernière connexion
+[ ] Dossiers élèves : pièces jointes (acte de naissance, certificat, photo)
+[ ] Gestion des parents : liaison multi-enfants, vérification du tuteur
+[ ] Matricule automatique à la création d'un élève
+
+================================================================================
+= 3. STRUCTURE SCOLAIRE                                                       =
+================================================================================
+
+[x] Modèles Prisma : Etablissement, Niveau, Classe, Matiere, ProfesseurMatiere, EmploiDuTemps, Fourniture
+[x] CRUD backend des 7 entités de structure
+[ ] Écran frontend de configuration des niveaux (ordre, cycle)
+[ ] Écran frontend de gestion des classes (affectation niveau, année scolaire, effectif)
+[ ] Écran frontend de gestion des matières (code, coefficient, niveau associé)
+[ ] Écran frontend d'affectation professeur ↔ matières
+[ ] Grille d'emploi du temps hebdomadaire (Lundi → Samedi) par classe
+[ ] Détection des chevauchements de créneaux (même classe / même professeur / même salle)
+[ ] Impression / export PDF de l'emploi du temps
+
+================================================================================
+= 4. PÉDAGOGIE & ÉVALUATIONS                                                  =
+================================================================================
+
+[x] Modèles Prisma : Cours, CoursMedia, Evaluation, Note, Bulletin, BulletinDetail, ParametreNotation
+[x] CRUD backend des 7 entités pédagogiques
+[ ] Espace Professeur : publication de cours (COURS / TD / TP) par classe et matière
+[ ] Upload de supports (PDF, vidéo, image, audio) via MinIO/S3 et affichage intégré
+[ ] Création d'évaluations (Devoir, Examen, Rattrapage, TP, Contrôle) + coefficient + période
+[ ] Saisie des notes par élève (grille de saisie, enregistrement par lot, appreciation)
+[ ] Calcul automatique des moyennes par matière selon les coefficients et ParametreNotation
+[ ] Génération des bulletins (moyenne générale, rang, mention) + PDF téléchargeable
+[ ] Détail des notes dans le bulletin (BulletinDetail) pour audit
+[ ] Espace Élève : consultation des cours, notes et bulletins
+[ ] Espace Parent : consultation des résultats de son(ses) enfant(s)
+
+================================================================================
+= 5. SECRÉTARIAT & ADMISSIONS                                                 =
+================================================================================
+
+[ ] Parcours d'inscription en ligne (formulaire de demande → statut EN_ATTENTE)
+[ ] Tableau de bord des demandes en attente (tri par date, niveau, statut)
+[ ] Validation / refus d'inscription avec attribution de classe et matricule
+[ ] Réinscription : demande, paiement lié, confirmation par le comptable
+[ ] Publier une annonce (type ANNONCE, sous-type ADMISSION_BREVET / ADMISSION_TEST / ADMISSION_DOSSIER)
+[ ] Publier la liste des fournitures par niveau
+[ ] Publier l'emploi du temps et la grille tarifaire (communications visiblePublic)
+[ ] Courrier / modèles de lettres d'admission générés automatiquement
+
+================================================================================
+= 6. FINANCE & PAIEMENTS                                                      =
+================================================================================
+
+[x] Modèle Prisma TransactionFinanciere (types ECOLAGE, DROIT_INSCRIPTION, REINSCRIPTION, FOURNITURE, AUTRE)
+[x] CRUD backend TransactionFinanciere
+[ ] Espace Parent : initiation d'un paiement (Mobile Money, Banque, Espèce)
+[ ] Intégration API MVola (initiation + vérification du statut + webhook)
+[ ] Intégration API Orange Money (initiation + vérification du statut + webhook)
+[ ] Espace Comptable : liste des paiements en attente, validation / annulation
+[ ] Génération de la facture PDF (fichier_facture_pdf) et envoi par email
+[ ] Lien paiement ↔ réinscription (annee_scolaire_reinscription)
+[ ] Tableau de bord financier : total encaissé, impayés, par type et par période
+[ ] Relance automatique des paiements en attente (job Bull + email)
+
+================================================================================
+= 7. COMMUNICATION & MESSAGERIE                                               =
+================================================================================
+
+[x] Modèles Prisma : Communication, Discussion, DiscussionMembre, Message
+[x] CRUD backend Communication / Discussion / DiscussionMembre / Message
+[~]Espace messagerie (cf. screenshot-messagerie-DUCezJM2.webp) à intégrer au frontend
+[ ] Fil d'annonces public (visiblePublic = true) sur la page d'accueil
+[ ] Notifications privées par destinataire + marquer comme lu
+[ ] Discussions groupes par type : CLASSE / CLUB / EVENEMENT / GENERAL
+[ ] Messagerie temps réel via Socket.io (+ adaptateur Redis pour la mise à l'échelle)
+[ ] Pièces jointes dans les messages (MinIO/S3)
+[ ] Notifications push/email lors d'un nouveau message ou d'une annonce
+
+================================================================================
+= 8. CLUBS & ÉVÉNEMENTS                                                       =
+================================================================================
+
+[x] Modèles Prisma : ClubEvenement, Activite, ClubEvenementMembre, ClubEvenementOrganisateur
+[x] CRUD backend des 4 entités Clubs/Événements
+[ ] Création d'un club avec responsable, description et membres (rôle MEMBRE / BUREAU)
+[ ] Création d'un événement (dates, lieu, budget estimé, organisateurs)
+[ ] Validation / annulation d'un événement par le Directeur (statut VALIDE / ANNULE)
+[ ] Activités d'un club : agenda, dates, lieux
+[ ] Adhésion d'élèves à un club / un événement depuis l'espace Élève
+[ ] Discussion de groupe automatiquement créée pour chaque club / événement
+
+================================================================================
+= 9. QUALITÉ, TESTS & DÉPLOIEMENT                                             =
+================================================================================
+
+[x] Specs unitaires générées avec les modules NestJS (controller.spec.ts / service.spec.ts)
+[ ] Tests unitaires des règles métier (calcul de moyennes, validation paiement, attribution classe)
+[ ] Tests e2e des parcours clés : login → inscription → validation → paiement → bulletin
+[ ] Tests frontend (composants + parcours) avec Vitest / React Testing Library
+[ ] Couverture de code minimale définie et vérifiée en CI
+[ ] CI GitHub Actions : install → lint → test → build backend + frontend
+[ ] Dockerfile backend et frontend optimisés (multi-stage), .dockerignore à jour
+[ ] docker-compose de production (Postgres, Redis, backend, frontend, reverse proxy)
+[ ] Variables d'environnement documentées (.env.example complet, secrets jamais commités)
+[ ] README principal : installation, démarrage, rôles, endpoints, dépannage
+[ ] Documentation API (Swagger) avec exemples et schémas de réponse
+[ ] Internationalisation : interface intégralement en français (messages d'erreur inclus)
+[ ] Responsive design vérifié (mobile / tablette / desktop) sur tous les espaces
+[ ] Accessibilité de base (labels, contrastes, navigation clavier)
+[ ] Sauvegardes PostgreSQL automatisées + procédure de restauration documentée
+
+================================================================================
+= 10. PLAN D'EXÉCUTION SUGGÉRÉ                                                =
+================================================================================
+
+Priorité 1 — Consolider l'existant
+  • Vérifier/finaliser les 4 écrans du DirectorDashboard (étapes 3 à 6)
+  • Brancher le client API (api.ts) sur les endpoints backend réels
+  • Migration + seed + démarrage Docker complets
+
+Priorité 2 — Boucle métier principale
+  • Inscription en ligne → validation secrétaire → affectation classe
+  • Paiement parent → validation comptable → facture PDF
+  • Cours & notes professeur → bulletin élève/parent
+
+Priorité 3 — Communication & temps réel
+  • Annonces, notifications, messagerie Socket.io
+  • Clubs & événements avec validation direction
+
+Priorité 4 — Qualité & mise en production
+  • Tests e2e, CI, Swagger, documentation, déploiement Docker
+
+================================================================================
+= FIN DE LA TODO LIST                                                         =
+================================================================================
