@@ -73,6 +73,16 @@ function AnimatedRoutes({
           }
         />
         <Route
+          path="/parametres"
+          element={
+            user?.role === "DIRECTEUR" ? (
+              <Configuration user={user} />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
+        />
+        <Route
           path="/cours"
           element={
             user?.role === "ELEVE" ? (

@@ -83,7 +83,7 @@ const navLinks: NavLink[] = [
   { to: "/coursProf", label: "Cours", icon: (a) => <CoursIcon active={a} />, roles: ["PROFESSEUR"] },
   { to: "/emploi-du-temps", label: "Emploi du temps", icon: (a) => <CalendarNavIcon active={a} /> },
   { to: "/club", label: "Clubs", icon: (a) => <ClubIcon active={a} /> },
-  { to: "/parametres", label: "Paramètres", icon: (a) => <SettingsIcon active={a} /> },
+  { to: "/parametres", label: "Paramètres", icon: (a) => <SettingsIcon active={a} />, roles: ["DIRECTEUR"] },
 ];
 
 
