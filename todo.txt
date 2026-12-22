@@ -21,7 +21,7 @@ Légende :
 [x] Contrôle d'accès par rôle : RolesGuard global + décorateur @Roles
 [x] Configuration centralisée (ConfigModule / .env / .env.example)
 [x] Client API frontend (frontend/src/services/api.ts : get / post / patch, gestion token & 401)
-[x]docker-compose.yml (Postgres, Redis, MinIO) — variables MinIO/Bucket documentées dans .env.example
+[x] docker-compose.yml (Postgres, Redis, MinIO) — variables MinIO/Bucket documentées dans .env.example
 [ ] Migration initiale versionnée + seed de référence (prisma/migrations, prisma/seed.ts) — PRÉREQUIS : prisma db push (ajout de Eleve.motifRefus)
 [ ] Scripts utilitaires npm (lint, format, test, db:seed) documentés dans install.md
 [ ] Normalisation de la gestion d'erreurs (filtre d'exception global, codes HTTP cohérents)
@@ -43,32 +43,32 @@ Légende :
 [x] Intégration d'indicateurs de performance (élèves, professeurs, inscriptions en attente)
 
 --- Étape 3 : Structure Académique (Niveaux, Classes, Matières) -------------
-[ ] Gestion complète des Niveaux (Création, lecture, modification, suppression)
-[ ] Gestion complète des Classes (Création, lecture, modification, suppression, affectation au niveau)
-[ ] Gestion des Matières (Création, coefficients, association)
+[x] Gestion complète des Niveaux (Création, lecture, modification, suppression) — via DirectorDashboard + API
+[x] Gestion complète des Classes (Création, lecture, modification, suppression, affectation au niveau) — effectif calculé depuis les élèves
+[~] Gestion des Matières (Création, coefficients) — association à un niveau absente du schéma Matiere
 [x] Écrans "structure" et "matieres" du DirectorDashboard branchés sur l'API (CRUD + filtrage établissement)
 [ ] Emploi du temps : création des créneaux par classe/matière/professeur, conflits horaires
 [ ] Fournitures scolaires : liste par niveau, quantités, publication aux parents
 
 --- Étape 4 : Gestion du Personnel & Enseignants ----------------------------
-[ ] Liste et recherche du personnel (Secrétaires, Comptables, Professeurs)
-[ ] Formulaire d'ajout / invitation de nouveau personnel avec choix de rôle
+[ ] Liste et recherche du personnel (Secrétaires, Comptables, Professeurs) — liste affichée, recherche non implémentée
+[x] Formulaire d'ajout de nouveau personnel avec choix de rôle (/auth/register) — invitation par email non faite
 [ ] Affectation des professeurs aux matières et classes
 [x] Écran "personnel" branché sur /utilisateur + /auth/register (motDePasse), simulations retirées
 [ ] Pointage des professeurs (arrivée/départ, statut Présent/Absent/Retard) + historique
 
 --- Étape 5 : Gestion des Inscriptions / Admissions -------------------------
-[ ] Interface de validation des demandes d'inscription / réinscription en attente
-[ ] Attribution d'une classe lors de la validation
+[x] Interface de validation des demandes d'inscription en attente (/eleve/admissions) — réinscription non branchée
+[x] Attribution d'une classe lors de la validation (/eleve/:id/valider)
 [ ] Notification de l'état d'avancement aux parents/élèves
 [x] Écran "inscriptions" branché sur /eleve/admissions et /eleve/:id/valider
 [x] Refus motivé d'une demande + archive des dossiers traités (motifRefus)
 [ ] Import/export des listes d'élèves par classe (CSV)
 
 --- Étape 6 : Paramètres de l'Établissement & Tarification ------------------
-[ ] Formulaire de modification des infos de l'établissement
-[ ] Configuration des frais (Inscription, Réinscription)
-[ ] Paramètres de notation (mode DEFAUT / CREATIF, seuil de rattrapage, règles de calcul)
+[x] Formulaire de modification des infos de l'établissement (PATCH /etablissement/:id)
+[x] Configuration des frais (Inscription, Réinscription) — tarifs persistés via DTO
+[~] Paramètres de notation : mode et seuil exposés dans la direction ; règles de calcul non éditables
 [x] Écran "parametres" branché : tarifs enregistrés via DTO + paramètres de notation (mode, seuil)
 
 --- Étape 7 : Pilotage & reporting (à ajouter) ------------------------------
@@ -83,7 +83,7 @@ Légende :
 
 [x] Modèles Prisma : Utilisateur, Parent, Eleve, Pointage
 [x] CRUD backend Utilisateur / Parent / Eleve / Pointage (controller + service + dto)
-[~]Page frontend /eleves (ListeEleve.tsx : filtres, pagination, changement de statut)
+[x] Page frontend /eleves (ListeEleve.tsx : API, filtres, pagination, changement de statut)
 [ ] Écran "Mon profil" : modification nom, prénom, téléphone, mot de passe
 [ ] Authentification : mot de passe oublié / réinitialisation par email
 [ ] Invitation par email avec lien de création de compte (rôle présélectionné)
@@ -98,9 +98,9 @@ Légende :
 
 [x] Modèles Prisma : Etablissement, Niveau, Classe, Matiere, ProfesseurMatiere, EmploiDuTemps, Fourniture
 [x] CRUD backend des 7 entités de structure
-[ ] Écran frontend de configuration des niveaux (ordre, cycle)
-[ ] Écran frontend de gestion des classes (affectation niveau, année scolaire, effectif)
-[ ] Écran frontend de gestion des matières (code, coefficient, niveau associé)
+[x] Écran frontend de configuration des niveaux (ordre, cycle) — DirectorDashboard
+[x] Écran frontend de gestion des classes (affectation niveau, année scolaire, effectif calculé)
+[~] Écran frontend de gestion des matières (code, coefficient) — association à un niveau absente
 [ ] Écran frontend d'affectation professeur ↔ matières
 [ ] Grille d'emploi du temps hebdomadaire (Lundi → Samedi) par classe
 [ ] Détection des chevauchements de créneaux (même classe / même professeur / même salle)
@@ -112,8 +112,8 @@ Légende :
 
 [x] Modèles Prisma : Cours, CoursMedia, Evaluation, Note, Bulletin, BulletinDetail, ParametreNotation
 [x] CRUD backend des 7 entités pédagogiques
-[ ] Espace Professeur : publication de cours (COURS / TD / TP) par classe et matière
-[ ] Upload de supports (PDF, vidéo, image, audio) via MinIO/S3 et affichage intégré
+[x] Espace Professeur : publication de cours (COURS / TD / TP) par classe et matière (NouveauCours.tsx)
+[x] Upload de supports (PDF, vidéo, image, audio) via MinIO/S3 et affichage intégré
 [ ] Création d'évaluations (Devoir, Examen, Rattrapage, TP, Contrôle) + coefficient + période
 [ ] Saisie des notes par élève (grille de saisie, enregistrement par lot, appreciation)
 [ ] Calcul automatique des moyennes par matière selon les coefficients et ParametreNotation
@@ -126,9 +126,9 @@ Légende :
 = 5. SECRÉTARIAT & ADMISSIONS                                                 =
 ================================================================================
 
-[ ] Parcours d'inscription en ligne (formulaire de demande → statut EN_ATTENTE)
-[ ] Tableau de bord des demandes en attente (tri par date, niveau, statut)
-[ ] Validation / refus d'inscription avec attribution de classe et matricule
+[x] Parcours d'inscription en ligne (formulaire de demande → statut EN_ATTENTE par défaut)
+[x] Tableau de bord des demandes en attente (liste filtrée par établissement)
+[~] Validation / refus d'inscription avec attribution de classe et motif — matricule encore figé ("3350")
 [ ] Réinscription : demande, paiement lié, confirmation par le comptable
 [ ] Publier une annonce (type ANNONCE, sous-type ADMISSION_BREVET / ADMISSION_TEST / ADMISSION_DOSSIER)
 [ ] Publier la liste des fournitures par niveau
@@ -189,7 +189,7 @@ Légende :
 [ ] CI GitHub Actions : install → lint → test → build backend + frontend
 [ ] Dockerfile backend et frontend optimisés (multi-stage), .dockerignore à jour
 [ ] docker-compose de production (Postgres, Redis, backend, frontend, reverse proxy)
-[ ] Variables d'environnement documentées (.env.example complet, secrets jamais commités)
+[x] Variables d'environnement documentées (.env.example complet, .env ignoré par Git)
 [ ] README principal : installation, démarrage, rôles, endpoints, dépannage
 [ ] Documentation API (Swagger) avec exemples et schémas de réponse
 [ ] Internationalisation : interface intégralement en français (messages d'erreur inclus)
