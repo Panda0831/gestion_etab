@@ -49,7 +49,12 @@ services:
     ports:
       - "${BACKEND_PORT:-3000}:3000"
 
+    # Exécuter le conteneur avec l'utilisateur de l'hôte pour éviter que
+    # backend/dist (compilé en watch) ne soit créé en root sur le bind mount.
+    user: "${UID:-1000}:${GID:-1000}"
+
     environment:
+      HOME: /tmp
       CHOKIDAR_USEPOLLING: "true"
       WATCHPACK_POLLING: "true"
 
