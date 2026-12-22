@@ -22,7 +22,7 @@ Légende :
 [x] Configuration centralisée (ConfigModule / .env / .env.example)
 [x] Client API frontend (frontend/src/services/api.ts : get / post / patch, gestion token & 401)
 [x] docker-compose.yml (Postgres, Redis, MinIO) — variables MinIO/Bucket documentées dans .env.example
-[ ] Migration initiale versionnée + seed de référence (prisma/migrations, prisma/seed.ts) — PRÉREQUIS : prisma db push (ajout de Eleve.motifRefus)
+[~] Migration initiale versionnée + seed de référence (prisma/migrations, prisma/seed.ts) — migrations alignées (Eleve.motifRefus, ClubEvenementMembre.utilisateurId), seed à créer
 [ ] Scripts utilitaires npm (lint, format, test, db:seed) documentés dans install.md
 [ ] Normalisation de la gestion d'erreurs (filtre d'exception global, codes HTTP cohérents)
 [ ] Validation DTO systématique (class-validator) + whitelist / transform
