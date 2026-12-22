@@ -154,7 +154,9 @@ describe('Auth (e2e)', () => {
       .expect(401);
   });
 
-  it('route protégée /etablissement -> 401 sans token', async () => {
-    await request(app.getHttpServer()).get('/etablissement').expect(401);
+  it('route protégée /etablissement/:id -> 401 sans token', async () => {
+    await request(app.getHttpServer())
+      .get('/etablissement/00000000-0000-4000-8000-000000000000')
+      .expect(401);
   });
 });
