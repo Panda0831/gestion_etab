@@ -1,4 +1,5 @@
 import { PrismaService } from '../../../prisma/prisma.service';
+import { MinioService } from '../../../storage/minio.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CoursController } from './cours.controller';
 import { CoursService } from './cours.service';
@@ -13,6 +14,10 @@ describe('CoursController', () => {
         CoursService,
         {
           provide: PrismaService,
+          useValue: {},
+        },
+        {
+          provide: MinioService,
           useValue: {},
         },
       ],
