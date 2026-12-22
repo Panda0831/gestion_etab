@@ -16,6 +16,7 @@ import "./App.css";
 import ListeEleves from "./pages/ListEleve";
 import EspaceBureau from "./pages/clubs/EspaceBureau";
 import DemandesActivites from "./pages/clubs/DemandesActivites";
+import EmploiDuTemps from "./pages/emploiDuTemps/EmploiDuTemps";
 
 
 const API_URL = "http://localhost:3000";
@@ -120,6 +121,10 @@ function AnimatedRoutes({
 
         <Route path="/club/bureau/:id" element={<EspaceBureau />} />
         <Route path="/club/:id/activites" element={<DemandesActivites />} />
+        <Route
+          path="/emploi-du-temps"
+          element={user ? <EmploiDuTemps user={user} /> : <Navigate to="/" replace />}
+        />
       </Routes>
     </AnimatePresence>
   );

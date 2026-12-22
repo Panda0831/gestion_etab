@@ -2,7 +2,7 @@
 = TODO LIST COMPLÈTE — SYSTÈME DE GESTION D'ÉTABLISSEMENT SCOLAIRE            =
 ================================================================================
 Pile : NestJS + Prisma + PostgreSQL + Redis + Socket.io + React/Vite
-Mis à jour le : 2026-12-21
+Mis à jour le : 2026-12-22
 
 Légende :
   [x] Terminé et vérifié
@@ -47,7 +47,7 @@ Légende :
 [x] Gestion complète des Classes (Création, lecture, modification, suppression, affectation au niveau) — effectif calculé depuis les élèves
 [~] Gestion des Matières (Création, coefficients) — association à un niveau absente du schéma Matiere
 [x] Écrans "structure" et "matieres" du DirectorDashboard branchés sur l'API (CRUD + filtrage établissement)
-[ ] Emploi du temps : création des créneaux par classe/matière/professeur, conflits horaires
+[x] Emploi du temps : création des créneaux par classe/matière/professeur, conflits horaires
 [ ] Fournitures scolaires : liste par niveau, quantités, publication aux parents
 
 --- Étape 4 : Gestion du Personnel & Enseignants ----------------------------
@@ -102,9 +102,9 @@ Légende :
 [x] Écran frontend de gestion des classes (affectation niveau, année scolaire, effectif calculé)
 [~] Écran frontend de gestion des matières (code, coefficient) — association à un niveau absente
 [ ] Écran frontend d'affectation professeur ↔ matières
-[ ] Grille d'emploi du temps hebdomadaire (Lundi → Samedi) par classe
-[ ] Détection des chevauchements de créneaux (même classe / même professeur / même salle)
-[ ] Impression / export PDF de l'emploi du temps
+[x] Grille d'emploi du temps hebdomadaire (Lundi → Samedi) par classe
+[x] Détection des chevauchements de créneaux (même classe / même professeur / même salle)
+[x] Impression / export PDF de l'emploi du temps (via navigateur)
 
 ================================================================================
 = 4. PÉDAGOGIE & ÉVALUATIONS                                                  =
