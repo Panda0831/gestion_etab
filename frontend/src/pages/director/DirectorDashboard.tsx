@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { User } from "../../types/auth";
 import { Etablissement, Niveau, Classe, Matiere } from "../../types/structure";
 import { get, post, patch, del } from "../../services/api";
+import Affectations from "./Affectations";
 import {
   DashboardIcon,
   SchoolIcon,
@@ -590,6 +591,12 @@ export default function DirectorDashboard({
                     onClick={() => handleMenuClick("matieres")}
                   >
                     Matières &amp; Coeffs
+                  </button>
+                  <button
+                    className={`dir-subnav-item ${activeMenu === "affectations" ? "active" : ""}`}
+                    onClick={() => handleMenuClick("affectations")}
+                  >
+                    Affectations profs
                   </button>
                 </div>
               )}
@@ -1794,6 +1801,17 @@ export default function DirectorDashboard({
                       </button>
                     </div>
                   </form>
+                </motion.div>
+              )}
+
+              {activeMenu === "affectations" && (
+                <motion.div
+                  key="affectations"
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <Affectations />
                 </motion.div>
               )}
             </AnimatePresence>

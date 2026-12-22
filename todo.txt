@@ -53,7 +53,7 @@ Légende :
 --- Étape 4 : Gestion du Personnel & Enseignants ----------------------------
 [ ] Liste et recherche du personnel (Secrétaires, Comptables, Professeurs) — liste affichée, recherche non implémentée
 [x] Formulaire d'ajout de nouveau personnel avec choix de rôle (/auth/register) — invitation par email non faite
-[ ] Affectation des professeurs aux matières et classes
+[~] Affectation des professeurs aux matières (via direction) — classes non liées dans le schéma
 [x] Écran "personnel" branché sur /utilisateur + /auth/register (motDePasse), simulations retirées
 [ ] Pointage des professeurs (arrivée/départ, statut Présent/Absent/Retard) + historique
 
@@ -101,7 +101,7 @@ Légende :
 [x] Écran frontend de configuration des niveaux (ordre, cycle) — DirectorDashboard
 [x] Écran frontend de gestion des classes (affectation niveau, année scolaire, effectif calculé)
 [~] Écran frontend de gestion des matières (code, coefficient) — association à un niveau absente
-[ ] Écran frontend d'affectation professeur ↔ matières
+[x] Écran frontend d'affectation professeur ↔ matières (espace direction)
 [x] Grille d'emploi du temps hebdomadaire (Lundi → Samedi) par classe
 [x] Détection des chevauchements de créneaux (même classe / même professeur / même salle)
 [x] Impression / export PDF de l'emploi du temps (via navigateur)
