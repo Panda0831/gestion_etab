@@ -30,6 +30,16 @@ function CalendarNavIcon({ active }: { active: boolean }) {
   );
 }
 
+function EvaluationIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={active ? "var(--primary)" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <path d="M9 15l2 2 4-4" />
+    </svg>
+  );
+}
+
 function SettingsIcon({ active }: { active: boolean }) {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={active ? "var(--primary)" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -81,6 +91,7 @@ const navLinks: NavLink[] = [
   { to: "/eleves", label: "Élèves", icon: (a) => <ElevesIcon active={a} />, roles: ["ELEVE", "PROFESSEUR"] },
   { to: "/cours", label: "Cours", icon: (a) => <CoursIcon active={a} />, roles: ["ELEVE"] },
   { to: "/coursProf", label: "Cours", icon: (a) => <CoursIcon active={a} />, roles: ["PROFESSEUR"] },
+  { to: "/evaluations", label: "Évaluations", icon: (a) => <EvaluationIcon active={a} />, roles: ["PROFESSEUR"] },
   { to: "/emploi-du-temps", label: "Emploi du temps", icon: (a) => <CalendarNavIcon active={a} /> },
   { to: "/club", label: "Clubs", icon: (a) => <ClubIcon active={a} /> },
   { to: "/parametres", label: "Paramètres", icon: (a) => <SettingsIcon active={a} />, roles: ["DIRECTEUR"] },

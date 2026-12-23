@@ -4,6 +4,7 @@ import { User } from "../../types/auth";
 import { Etablissement, Niveau, Classe, Matiere } from "../../types/structure";
 import { get, post, patch, del } from "../../services/api";
 import Affectations from "./Affectations";
+import Evaluations from "../evaluations/Evaluations";
 import {
   DashboardIcon,
   SchoolIcon,
@@ -621,6 +622,14 @@ export default function DirectorDashboard({
                   {stats.demandesEnAttente}
                 </span>
               )}
+            </button>
+
+            <button
+              className={`dir-nav-item ${activeMenu === "evaluations" ? "active" : ""}`}
+              onClick={() => handleMenuClick("evaluations")}
+            >
+              <FileTextIcon size={18} className="dir-nav-icon" />
+              <span>Évaluations &amp; notes</span>
             </button>
 
             <button
@@ -1812,6 +1821,17 @@ export default function DirectorDashboard({
                   exit={{ opacity: 0 }}
                 >
                   <Affectations />
+                </motion.div>
+              )}
+
+              {activeMenu === "evaluations" && user && (
+                <motion.div
+                  key="evaluations"
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <Evaluations user={user} />
                 </motion.div>
               )}
             </AnimatePresence>

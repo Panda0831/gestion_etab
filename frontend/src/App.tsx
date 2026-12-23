@@ -17,6 +17,7 @@ import ListeEleves from "./pages/ListEleve";
 import EspaceBureau from "./pages/clubs/EspaceBureau";
 import DemandesActivites from "./pages/clubs/DemandesActivites";
 import EmploiDuTemps from "./pages/emploiDuTemps/EmploiDuTemps";
+import Evaluations from "./pages/evaluations/Evaluations";
 
 
 const API_URL = "http://localhost:3000";
@@ -134,6 +135,16 @@ function AnimatedRoutes({
         <Route
           path="/emploi-du-temps"
           element={user ? <EmploiDuTemps user={user} /> : <Navigate to="/" replace />}
+        />
+        <Route
+          path="/evaluations"
+          element={
+            user && (user.role === "PROFESSEUR" || user.role === "DIRECTEUR") ? (
+              <Evaluations user={user} />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
         />
       </Routes>
     </AnimatePresence>
