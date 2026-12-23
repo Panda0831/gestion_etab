@@ -2,7 +2,7 @@
 = TODO LIST COMPLÈTE — SYSTÈME DE GESTION D'ÉTABLISSEMENT SCOLAIRE            =
 ================================================================================
 Pile : NestJS + Prisma + PostgreSQL + Redis + Socket.io + React/Vite
-Mis à jour le : 2026-12-22
+Mis à jour le : 2026-12-23
 
 Légende :
   [x] Terminé et vérifié
@@ -114,13 +114,13 @@ Légende :
 [x] CRUD backend des 7 entités pédagogiques
 [x] Espace Professeur : publication de cours (COURS / TD / TP) par classe et matière (NouveauCours.tsx)
 [x] Upload de supports (PDF, vidéo, image, audio) via MinIO/S3 et affichage intégré
-[ ] Création d'évaluations (Devoir, Examen, Rattrapage, TP, Contrôle) + coefficient + période
-[ ] Saisie des notes par élève (grille de saisie, enregistrement par lot, appreciation)
-[ ] Calcul automatique des moyennes par matière selon les coefficients et ParametreNotation
-[ ] Génération des bulletins (moyenne générale, rang, mention) + PDF téléchargeable
-[ ] Détail des notes dans le bulletin (BulletinDetail) pour audit
-[ ] Espace Élève : consultation des cours, notes et bulletins
-[ ] Espace Parent : consultation des résultats de son(ses) enfant(s)
+[x] Création d'évaluations (Devoir, Examen, Rattrapage, TP, Contrôle) + coefficient + période — /evaluations (PROFESSEUR, DIRECTEUR)
+[x] Saisie des notes par élève (grille de saisie, enregistrement par lot via /note/bulk, appreciation)
+[x] Calcul automatique des moyennes par matière selon les coefficients et ParametreNotation (seuil de rattrapage pour la mention)
+[x] Génération des bulletins (moyenne générale pondérée, rang, mention) + PDF téléchargeable (/bulletin/generer, /bulletin/:id/pdf)
+[x] Détail des notes dans le bulletin (BulletinDetail) pour audit
+[~] Espace Élève : consultation des cours, notes et bulletins — /cours et /bulletins branchés, vue dédiée des notes non faite
+[~] Espace Parent : consultation des résultats de son(ses) enfant(s) — /bulletins branché et scopé au parent, vue multi-enfants non faite
 
 ================================================================================
 = 5. SECRÉTARIAT & ADMISSIONS                                                 =
