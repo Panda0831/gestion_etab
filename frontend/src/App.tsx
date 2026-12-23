@@ -18,6 +18,7 @@ import EspaceBureau from "./pages/clubs/EspaceBureau";
 import DemandesActivites from "./pages/clubs/DemandesActivites";
 import EmploiDuTemps from "./pages/emploiDuTemps/EmploiDuTemps";
 import Evaluations from "./pages/evaluations/Evaluations";
+import Bulletins from "./pages/bulletins/Bulletins";
 
 
 const API_URL = "http://localhost:3000";
@@ -145,6 +146,10 @@ function AnimatedRoutes({
               <Navigate to="/" replace />
             )
           }
+        />
+        <Route
+          path="/bulletins"
+          element={user ? <Bulletins user={user} /> : <Navigate to="/" replace />}
         />
       </Routes>
     </AnimatePresence>
