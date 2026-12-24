@@ -2,7 +2,7 @@
 = TODO LIST COMPLÈTE — SYSTÈME DE GESTION D'ÉTABLISSEMENT SCOLAIRE            =
 ================================================================================
 Pile : NestJS + Prisma + PostgreSQL + Redis + Socket.io + React/Vite
-Mis à jour le : 2026-12-23
+Mis à jour le : 2026-12-24
 
 Légende :
   [x] Terminé et vérifié
@@ -119,8 +119,8 @@ Légende :
 [x] Calcul automatique des moyennes par matière selon les coefficients et ParametreNotation (seuil de rattrapage pour la mention)
 [x] Génération des bulletins (moyenne générale pondérée, rang, mention) + PDF téléchargeable (/bulletin/generer, /bulletin/:id/pdf)
 [x] Détail des notes dans le bulletin (BulletinDetail) pour audit
-[~] Espace Élève : consultation des cours, notes et bulletins — /cours et /bulletins branchés, vue dédiée des notes non faite
-[~] Espace Parent : consultation des résultats de son(ses) enfant(s) — /bulletins branché et scopé au parent, vue multi-enfants non faite
+[x] Espace Élève : consultation des cours, notes et bulletins (/cours, /mes-notes, /bulletins ; /note et /evaluation scopés à l’élève)
+[x] Espace Parent : consultation des résultats de son(ses) enfant(s) (/eleve/mes-enfants, /mes-notes avec sélecteur, /bulletins ; scopage par parent)
 
 ================================================================================
 = 5. SECRÉTARIAT & ADMISSIONS                                                 =
@@ -182,7 +182,7 @@ Légende :
 ================================================================================
 
 [x] Specs unitaires générées avec les modules NestJS (controller.spec.ts / service.spec.ts)
-[ ] Tests unitaires des règles métier (calcul de moyennes, validation paiement, attribution classe)
+[~] Tests unitaires des règles métier — calcul de moyennes, rang/mention et scopage pédagogique couverts ; validation paiement et attribution classe à tester
 [ ] Tests e2e des parcours clés : login → inscription → validation → paiement → bulletin
 [ ] Tests frontend (composants + parcours) avec Vitest / React Testing Library
 [ ] Couverture de code minimale définie et vérifiée en CI
