@@ -20,6 +20,7 @@ import EmploiDuTemps from "./pages/emploiDuTemps/EmploiDuTemps";
 import Evaluations from "./pages/evaluations/Evaluations";
 import Bulletins from "./pages/bulletins/Bulletins";
 import MesNotes from "./pages/notes/MesNotes";
+import Annonces from "./pages/communication/Annonces";
 
 
 const API_URL = "http://localhost:3000";
@@ -160,6 +161,12 @@ function AnimatedRoutes({
             ) : (
               <Navigate to="/" replace />
             )
+          }
+        />
+        <Route
+          path="/annonces"
+          element={
+            user ? <Annonces user={user} /> : <Navigate to="/" replace />
           }
         />
       </Routes>

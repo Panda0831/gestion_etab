@@ -742,6 +742,64 @@
   gap: 20px;
 }
 
+.dash-announcements {
+  margin-top: 20px;
+}
+
+.dash-announcements-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.dash-announcements-link:hover {
+  text-decoration: underline;
+}
+
+.dash-announcements-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  padding: 18px 24px 22px;
+}
+
+.dash-announcement-item {
+  padding: 14px 16px;
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-md);
+  background: var(--neutral-50);
+}
+
+.dash-announcement-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dash-announcement-head strong {
+  font-size: 14px;
+  color: var(--neutral-900);
+}
+
+.dash-announcement-head time {
+  font-size: 11px;
+  color: var(--neutral-400);
+  white-space: nowrap;
+}
+
+.dash-announcement-item p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--neutral-600);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 @media (max-width: 800px) {
   .dash-grid {
     grid-template-columns: 1fr;
@@ -1042,6 +1100,21 @@
 .scroll-nav-link.active {
   color: var(--primary);
   font-weight: 600;
+}
+
+.scroll-nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--error);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .scroll-nav-indicator {

@@ -7,6 +7,7 @@ import Affectations from "./Affectations";
 import Evaluations from "../evaluations/Evaluations";
 import Bulletins from "../bulletins/Bulletins";
 import Reporting from "./Reporting";
+import Annonces from "../communication/Annonces";
 import {
   DashboardIcon,
   SchoolIcon,
@@ -648,6 +649,14 @@ export default function DirectorDashboard({
             >
               <DashboardIcon size={18} className="dir-nav-icon" />
               <span>Reporting</span>
+            </button>
+
+            <button
+              className={`dir-nav-item ${activeMenu === "annonces" ? "active" : ""}`}
+              onClick={() => handleMenuClick("annonces")}
+            >
+              <BellIcon size={18} className="dir-nav-icon" />
+              <span>Annonces</span>
             </button>
 
             <button
@@ -1872,6 +1881,17 @@ export default function DirectorDashboard({
                   exit={{ opacity: 0 }}
                 >
                   <Reporting />
+                </motion.div>
+              )}
+
+              {activeMenu === "annonces" && user && (
+                <motion.div
+                  key="annonces"
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <Annonces user={user} />
                 </motion.div>
               )}
             </AnimatePresence>

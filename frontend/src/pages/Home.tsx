@@ -1,7 +1,10 @@
 import { useEffect, useState, useRef } from "react";
+import { Link } from "react-router-dom";
 import { motion, useInView } from "framer-motion";
 import { User } from "../types/auth";
 import { useDashboard } from "../hooks/useDashboard";
+import { getCommunications } from "../services/communicationService";
+import { Communication } from "../types/communication";
 
 interface HomeProps {
   user: User | null;
@@ -312,6 +315,19 @@ function Home({ user }: HomeProps) {
     token,
     etablissementId,
   );
+
+  const [annonces, setAnnonces] = useState<Communication[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    getCommunications({ type: "ANNONCE" })
+      .then((list) => {
+        if (!cancelled) setAnnonces(list.filter((a) => a.visiblePublic).slice(0, 3));
+      })
+      .catch(() => !cancelled && setAnnonces([]));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const now = new Date();
   const greeting =
@@ -630,6 +646,43 @@ function Home({ user }: HomeProps) {
           )}
         </motion.div>
       </div>
+
+      {/* ═══ PUBLIC ANNOUNCEMENTS FEED ═══ */}
+      <motion.div
+        className="dash-card dash-announcements"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.6 }}
+      >
+        <div className="dash-card-header">
+          <h3>Annonces publiques</h3>
+          <Link to="/annonces" className="dash-announcements-link">
+            Toutes les annonces →
+          </Link>
+        </div>
+        {annonces.length === 0 ? (
+          <div className="dash-empty">
+            <span>Aucune annonce publiée pour le moment</span>
+          </div>
+        ) : (
+          <div className="dash-announcements-list">
+            {annonces.map((item) => (
+              <div key={item.id} className="dash-announcement-item">
+                <div className="dash-announcement-head">
+                  <strong>{item.titre}</strong>
+                  <time>
+                    {new Date(item.datePublication).toLocaleDateString("fr-FR", {
+                      day: "numeric",
+                      month: "short",
+                    })}
+                  </time>
+                </div>
+                {item.contenu && <p>{item.contenu}</p>}
+              </div>
+            ))}
+          </div>
+        )}
+      </motion.div>
     </motion.div>
   );
 }

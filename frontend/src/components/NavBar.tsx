@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence, useMotionValueEvent, useScroll } from "framer-motion";
 import { User } from "../types/auth";
+import { getCommunications } from "../services/communicationService";
 
 interface NavbarProps {
   user: User | null;
@@ -79,6 +80,15 @@ function ElevesIcon({ active }: { active: boolean }) {
   );
 }
 
+function BellIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={active ? "var(--primary)" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+  );
+}
+
 interface NavLink {
   to: string;
   label: string;
@@ -96,6 +106,7 @@ const navLinks: NavLink[] = [
   { to: "/bulletins", label: "Bulletins", icon: (a) => <EvaluationIcon active={a} />, roles: ["ELEVE", "PARENT", "PROFESSEUR"] },
   { to: "/emploi-du-temps", label: "Emploi du temps", icon: (a) => <CalendarNavIcon active={a} /> },
   { to: "/club", label: "Clubs", icon: (a) => <ClubIcon active={a} /> },
+  { to: "/annonces", label: "Annonces", icon: (a) => <BellIcon active={a} /> },
   { to: "/parametres", label: "Paramètres", icon: (a) => <SettingsIcon active={a} />, roles: ["DIRECTEUR"] },
 ];
 
@@ -107,6 +118,26 @@ function Navbar({ user, onLogout }: NavbarProps) {
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!user) {
+      setUnreadCount(0);
+      return;
+    }
+    let cancelled = false;
+    const refresh = () => {
+      getCommunications({ unreadOnly: true })
+        .then((list) => !cancelled && setUnreadCount(list.length))
+        .catch(() => !cancelled && setUnreadCount(0));
+    };
+    refresh();
+    window.addEventListener("communication-updated", refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("communication-updated", refresh);
+    };
+  }, [user, location.pathname]);
 
   // Track scroll direction
   const handleScroll = useCallback(
@@ -183,6 +214,9 @@ function Navbar({ user, onLogout }: NavbarProps) {
                   <Link key={link.to} to={link.to} className={`scroll-nav-link ${active ? "active" : ""}`}>
                     {link.icon(active)}
                     <span>{link.label}</span>
+                    {link.to === "/annonces" && unreadCount > 0 && (
+                      <span className="scroll-nav-badge">{unreadCount}</span>
+                    )}
                     {active && (
                       <motion.div
                         className="scroll-nav-indicator"
@@ -295,6 +329,9 @@ function Navbar({ user, onLogout }: NavbarProps) {
                       >
                         {link.icon(active)}
                         <span>{link.label}</span>
+                        {link.to === "/annonces" && unreadCount > 0 && (
+                          <span className="scroll-nav-badge">{unreadCount}</span>
+                        )}
                       </Link>
                     </motion.div>
                   );
