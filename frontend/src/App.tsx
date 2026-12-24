@@ -19,6 +19,7 @@ import DemandesActivites from "./pages/clubs/DemandesActivites";
 import EmploiDuTemps from "./pages/emploiDuTemps/EmploiDuTemps";
 import Evaluations from "./pages/evaluations/Evaluations";
 import Bulletins from "./pages/bulletins/Bulletins";
+import MesNotes from "./pages/notes/MesNotes";
 
 
 const API_URL = "http://localhost:3000";
@@ -150,6 +151,16 @@ function AnimatedRoutes({
         <Route
           path="/bulletins"
           element={user ? <Bulletins user={user} /> : <Navigate to="/" replace />}
+        />
+        <Route
+          path="/mes-notes"
+          element={
+            user && (user.role === "ELEVE" || user.role === "PARENT") ? (
+              <MesNotes user={user} />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
         />
       </Routes>
     </AnimatePresence>

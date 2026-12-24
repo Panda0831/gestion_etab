@@ -6,6 +6,11 @@
 }
 
 .bul-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
   margin-bottom: 24px;
 }
 
@@ -95,6 +100,10 @@
 }
 
 .bul-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
   font: inherit;
   font-size: 14px;
   font-weight: 600;

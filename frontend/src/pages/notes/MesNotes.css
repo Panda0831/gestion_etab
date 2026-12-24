@@ -1,0 +1,252 @@
+.mn-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 104px 28px 56px;
+  width: 100%;
+}
+
+.mn-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.mn-eyebrow {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.mn-title {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--neutral-900);
+}
+
+.mn-subtitle {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--neutral-500);
+}
+
+.mn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 40px;
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--neutral-300);
+  background: #fff;
+  color: var(--neutral-700);
+  cursor: pointer;
+  text-decoration: none;
+  transition: var(--transition-smooth);
+  white-space: nowrap;
+}
+
+.mn-btn--primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.mn-btn--primary:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: #fff;
+}
+
+.mn-child-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: #fff;
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.mn-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 260px;
+  flex: 1;
+}
+
+.mn-field span {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--neutral-500);
+}
+
+.mn-field select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--neutral-800);
+  background: #fff;
+  border: 1px solid var(--neutral-300);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  min-height: 40px;
+  outline: none;
+}
+
+.mn-field select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.mn-child-meta,
+.mn-empty-inline {
+  margin: 0;
+  font-size: 13px;
+  color: var(--neutral-500);
+}
+
+.mn-alert {
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+.mn-alert--error {
+  background: var(--error-light);
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.mn-empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--neutral-500);
+  background: #fff;
+  border: 1px dashed var(--neutral-300);
+  border-radius: var(--radius-md);
+}
+
+.mn-section {
+  margin-top: 24px;
+  background: #fff;
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.mn-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.mn-section-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--neutral-900);
+}
+
+.mn-moyenne {
+  font-size: 13px;
+  color: var(--neutral-600);
+  background: var(--primary-light);
+  color: var(--primary-hover);
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+}
+
+.mn-table-wrap {
+  overflow-x: auto;
+}
+
+.mn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.mn-table th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--neutral-500);
+  border-bottom: 1px solid var(--neutral-200);
+}
+
+.mn-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--neutral-100);
+  color: var(--neutral-800);
+  vertical-align: top;
+}
+
+.mn-table tr:last-child td {
+  border-bottom: none;
+}
+
+.mn-matiere {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mn-notes-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mn-notes-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.mn-notes-list li span {
+  color: var(--neutral-600);
+}
+
+.mn-appreciation {
+  color: var(--neutral-500);
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .mn-page {
+    padding: 92px 16px 40px;
+  }
+
+  .mn-field {
+    min-width: 100%;
+  }
+}

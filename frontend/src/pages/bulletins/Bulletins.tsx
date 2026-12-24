@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { User } from "../../types/auth";
 import { Classe } from "../../types/structure";
 import { Bulletin } from "../../types/bulletin";
@@ -146,6 +147,11 @@ export default function Bulletins({ user }: BulletinsProps) {
               : "Consultez vos résultats et téléchargez vos bulletins."}
           </p>
         </div>
+        {!canGenerate && (
+          <Link className="bul-btn" to="/mes-notes">
+            Voir mes notes
+          </Link>
+        )}
       </header>
 
       {error && <div className="bul-alert bul-alert--error">{error}</div>}

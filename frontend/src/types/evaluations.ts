@@ -56,6 +56,16 @@ export interface Note {
     matricule: string;
     utilisateur: { id: string; nom: string; prenom: string; email?: string };
   };
+  evaluation?: {
+    id: string;
+    titre: string;
+    type: TypeEvaluation;
+    coefficient: number | string;
+    periode: Periode;
+    numeroPeriode: number;
+    matiereId: string;
+    matiere?: { id: string; nom: string; coefficient: number | string };
+  };
 }
 
 export interface CreateEvaluationPayload {
