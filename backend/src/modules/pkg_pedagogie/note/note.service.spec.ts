@@ -184,6 +184,31 @@ describe('NoteService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it('scope les notes à l’élève connecté', async () => {
+    await service.findAll({ ...profUser, sub: 'eleve-1', role: 'ELEVE' });
+    expect(prisma.note.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          eleve: { utilisateurId: 'eleve-1' },
+          evaluation: expect.objectContaining({
+            classe: { niveau: { etablissementId: ETAB } },
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('scope les notes aux enfants du parent connecté', async () => {
+    await service.findAll({ ...profUser, sub: 'parent-1', role: 'PARENT' });
+    expect(prisma.note.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          eleve: { parent: { utilisateurId: 'parent-1' } },
+        }),
+      }),
+    );
+  });
+
   it('scope la liste des notes à l’établissement', async () => {
     await service.findAll(profUser, { evaluationId: 'eval-1' });
     expect(prisma.note.findMany).toHaveBeenCalledWith(

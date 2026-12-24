@@ -133,6 +133,33 @@ describe('EvaluationService', () => {
     );
   });
 
+  it('scope les évaluations à la classe de l’élève connecté', async () => {
+    await service.findAll({ ...profUser, sub: 'eleve-1', role: 'ELEVE' });
+    expect(prisma.evaluation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          classe: expect.objectContaining({
+            niveau: { etablissementId: ETAB },
+            eleves: { some: { utilisateurId: 'eleve-1' } },
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('scope les évaluations aux enfants du parent connecté', async () => {
+    await service.findAll({ ...profUser, sub: 'parent-1', role: 'PARENT' });
+    expect(prisma.evaluation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          classe: expect.objectContaining({
+            eleves: { some: { parent: { utilisateurId: 'parent-1' } } },
+          }),
+        }),
+      }),
+    );
+  });
+
   it('interdit à un professeur de réattribuer une évaluation', async () => {
     await expect(
       service.update('eval-1', { professeurId: 'prof-2' }, profUser),

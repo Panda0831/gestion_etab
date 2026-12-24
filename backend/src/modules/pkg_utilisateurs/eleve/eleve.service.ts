@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { CreateEleveDto } from './dto/create-eleve.dto';
 import { UpdateEleveDto } from './dto/update-eleve.dto';
 
@@ -15,6 +16,27 @@ export class EleveService {
           ? new Date(createEleveDto.dateNaissance)
           : undefined,
       },
+    });
+  }
+
+  findEnfants(user: JwtPayload) {
+    return this.prisma.eleve.findMany({
+      where: {
+        parent: { utilisateurId: user.sub },
+        utilisateur: { etablissementId: user.etablissementId },
+      },
+      include: {
+        utilisateur: { select: { id: true, nom: true, prenom: true } },
+        classe: {
+          select: {
+            id: true,
+            nom: true,
+            anneeScolaire: true,
+            niveau: { select: { id: true, nom: true } },
+          },
+        },
+      },
+      orderBy: { utilisateur: { nom: 'asc' } },
     });
   }
 

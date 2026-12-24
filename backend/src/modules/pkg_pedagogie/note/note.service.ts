@@ -23,6 +23,7 @@ const NOTE_INCLUDE = {
       numeroPeriode: true,
       classeId: true,
       matiereId: true,
+      matiere: { select: { id: true, nom: true, coefficient: true } },
     },
   },
   eleve: {
@@ -66,6 +67,12 @@ export class NoteService {
           ? { professeurId: user.sub }
           : {}),
       },
+      ...(user.role === RoleUtilisateur.ELEVE
+        ? { eleve: { utilisateurId: user.sub } }
+        : {}),
+      ...(user.role === RoleUtilisateur.PARENT
+        ? { eleve: { parent: { utilisateurId: user.sub } } }
+        : {}),
     };
   }
 

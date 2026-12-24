@@ -11,9 +11,15 @@ import {
 import { EleveService } from './eleve.service';
 import { CreateEleveDto } from './dto/create-eleve.dto';
 import { UpdateEleveDto } from './dto/update-eleve.dto';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RoleUtilisateur } from '@prisma/client';
+import { CurrentUser } from '../../pkg_auth/decorators/current-user.decorator';
+import type { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { Public } from '../../pkg_auth/decorators/public.decorator';
+import { Roles } from '../../pkg_auth/decorators/roles.decorator';
 import { ValiderInscriptionDto } from './dto/valider-inscription.dto';
 
+@ApiTags('Élèves')
 @Controller('eleve')
 export class EleveController {
   constructor(private readonly eleveService: EleveService) {}
@@ -44,6 +50,13 @@ export class EleveController {
   @Get('admissions')
   findAdmissions(@Query('etablissementId') etablissementId?: string) {
     return this.eleveService.findAdmissions(etablissementId);
+  }
+
+  @Get('mes-enfants')
+  @Roles(RoleUtilisateur.PARENT)
+  @ApiOperation({ summary: 'Lister les enfants du parent connecté' })
+  findEnfants(@CurrentUser() user: JwtPayload) {
+    return this.eleveService.findEnfants(user);
   }
 
   @Post(':id/valider')

@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Periode, RoleUtilisateur, TypeEvaluation } from '@prisma/client';
+import { Periode, Prisma, RoleUtilisateur, TypeEvaluation } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { CreateEvaluationDto } from './dto/create-evaluation.dto';
@@ -40,9 +40,17 @@ export class EvaluationService {
     }
   }
 
-  private scope(user: JwtPayload) {
+  private scope(user: JwtPayload): Prisma.EvaluationWhereInput {
     return {
-      classe: { niveau: { etablissementId: user.etablissementId } },
+      classe: {
+        niveau: { etablissementId: user.etablissementId },
+        ...(user.role === RoleUtilisateur.ELEVE
+          ? { eleves: { some: { utilisateurId: user.sub } } }
+          : {}),
+        ...(user.role === RoleUtilisateur.PARENT
+          ? { eleves: { some: { parent: { utilisateurId: user.sub } } } }
+          : {}),
+      },
       ...(user.role === RoleUtilisateur.PROFESSEUR
         ? { professeurId: user.sub }
         : {}),
