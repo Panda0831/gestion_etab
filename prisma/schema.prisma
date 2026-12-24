@@ -211,6 +211,7 @@ model Etablissement {
   emploisDuTemps    EmploiDuTemps[]
   parametreNotation ParametreNotation?
   communications    Communication[]
+  discussions       Discussion[]
   clubsEvenements   ClubEvenement[]
 
   @@map("etablissement")
@@ -557,15 +558,18 @@ model Communication {
 }
 
 model Discussion {
-  id          String         @id @default(uuid()) @db.Uuid
-  nom         String         @db.VarChar(255)
-  type        TypeDiscussion
-  referenceId String?        @map("reference_id") @db.Uuid
-  createdAt   DateTime       @default(now()) @map("created_at")
+  id              String         @id @default(uuid()) @db.Uuid
+  etablissementId String         @map("etablissement_id") @db.Uuid
+  nom             String         @db.VarChar(255)
+  type            TypeDiscussion
+  referenceId     String?        @map("reference_id") @db.Uuid
+  createdAt       DateTime       @default(now()) @map("created_at")
 
-  membres  DiscussionMembre[]
-  messages Message[]
+  etablissement Etablissement     @relation(fields: [etablissementId], references: [id], onDelete: Cascade)
+  membres       DiscussionMembre[]
+  messages      Message[]
 
+  @@index([etablissementId, type], map: "idx_discussion_etab_type")
   @@map("discussion")
 }
 

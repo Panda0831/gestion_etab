@@ -1,4 +1,3 @@
-import { PrismaService } from '../../../prisma/prisma.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DiscussionMembreController } from './discussion-membre.controller';
 import { DiscussionMembreService } from './discussion-membre.service';
@@ -10,10 +9,13 @@ describe('DiscussionMembreController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [DiscussionMembreController],
       providers: [
-        DiscussionMembreService,
         {
-          provide: PrismaService,
-          useValue: {},
+          provide: DiscussionMembreService,
+          useValue: {
+            findByDiscussion: jest.fn().mockResolvedValue([]),
+            add: jest.fn(),
+            remove: jest.fn(),
+          },
         },
       ],
     }).compile();

@@ -1,54 +1,90 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
+import { RoleUtilisateur } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { CreateDiscussionMembreDto } from './dto/create-discussion-membre.dto';
-import { UpdateDiscussionMembreDto } from './dto/update-discussion-membre.dto';
+import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { DiscussionService } from '../discussion/discussion.service';
 
 @Injectable()
 export class DiscussionMembreService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly discussionService: DiscussionService,
+  ) {}
 
-  create(createDiscussionMembreDto: CreateDiscussionMembreDto) {
-    return this.prisma.discussionMembre.create({
-      data: createDiscussionMembreDto as any,
-    });
+  private isManager(user: JwtPayload) {
+    return (
+      user.role === RoleUtilisateur.DIRECTEUR ||
+      user.role === RoleUtilisateur.SECRETAIRE ||
+      user.role === RoleUtilisateur.PROFESSEUR
+    );
   }
 
-  findAll() {
+  async findByDiscussion(discussionId: string, user: JwtPayload) {
+    await this.discussionService.assertAccessible(discussionId, user);
     return this.prisma.discussionMembre.findMany({
+      where: { discussionId },
       include: {
-        discussion: true,
-        utilisateur: true,
+        utilisateur: {
+          select: { id: true, nom: true, prenom: true, role: true },
+        },
       },
+      orderBy: { dateJoin: 'asc' },
     });
   }
 
-  async findOne(id: string) {
-    const item = await this.prisma.discussionMembre.findUnique({
-      where: { id },
-      include: {
-        discussion: true,
-        utilisateur: true,
-      },
-    });
-    if (!item) {
-      throw new NotFoundException(`DiscussionMembre avec ID ${id} non trouvé`);
-    }
-    return item;
-  }
-
-  async update(
-    id: string,
-    updateDiscussionMembreDto: UpdateDiscussionMembreDto,
+  async add(
+    discussionId: string,
+    utilisateurId: string,
+    user: JwtPayload,
   ) {
-    await this.findOne(id);
-    return this.prisma.discussionMembre.update({
-      where: { id },
-      data: updateDiscussionMembreDto as any,
+    if (!this.isManager(user)) {
+      throw new ForbiddenException(
+        'Seuls la direction, le secrétariat et les professeurs peuvent ajouter un membre',
+      );
+    }
+    await this.discussionService.assertAccessible(discussionId, user);
+
+    const utilisateur = await this.prisma.utilisateur.findFirst({
+      where: { id: utilisateurId, etablissementId: user.etablissementId },
+      select: { id: true },
+    });
+    if (!utilisateur) {
+      throw new BadRequestException(
+        'Le membre doit appartenir à cet établissement',
+      );
+    }
+
+    return this.prisma.discussionMembre.upsert({
+      where: {
+        discussionId_utilisateurId: { discussionId, utilisateurId },
+      },
+      create: { discussionId, utilisateurId },
+      update: {},
+      include: {
+        utilisateur: {
+          select: { id: true, nom: true, prenom: true, role: true },
+        },
+      },
     });
   }
 
-  async remove(id: string) {
-    await this.findOne(id);
-    return this.prisma.discussionMembre.delete({ where: { id } });
+  async remove(
+    discussionId: string,
+    utilisateurId: string,
+    user: JwtPayload,
+  ) {
+    if (utilisateurId !== user.sub && !this.isManager(user)) {
+      throw new ForbiddenException(
+        'Vous ne pouvez quitter votre propre discussion',
+      );
+    }
+    await this.discussionService.assertAccessible(discussionId, user);
+    return this.prisma.discussionMembre.deleteMany({
+      where: { discussionId, utilisateurId },
+    });
   }
 }
