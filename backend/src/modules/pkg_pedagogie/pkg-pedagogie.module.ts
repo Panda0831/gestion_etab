@@ -24,6 +24,9 @@ import { BulletinDetailService } from './bulletin-detail/bulletin-detail.service
 import { ParametreNotationController } from './parametre-notation/parametre-notation.controller';
 import { ParametreNotationService } from './parametre-notation/parametre-notation.service';
 
+import { ReportingController } from './reporting/reporting.controller';
+import { ReportingService } from './reporting/reporting.service';
+
 @Module({
   controllers: [
     CoursController,
@@ -33,6 +36,7 @@ import { ParametreNotationService } from './parametre-notation/parametre-notatio
     BulletinController,
     BulletinDetailController,
     ParametreNotationController,
+    ReportingController,
   ],
   providers: [
     CoursService,
@@ -43,6 +47,7 @@ import { ParametreNotationService } from './parametre-notation/parametre-notatio
     BulletinService,
     BulletinDetailService,
     ParametreNotationService,
+    ReportingService,
   ],
   exports: [
     CoursService,
