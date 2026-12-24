@@ -6,6 +6,7 @@ import { get, post, patch, del } from "../../services/api";
 import Affectations from "./Affectations";
 import Evaluations from "../evaluations/Evaluations";
 import Bulletins from "../bulletins/Bulletins";
+import Reporting from "./Reporting";
 import {
   DashboardIcon,
   SchoolIcon,
@@ -639,6 +640,14 @@ export default function DirectorDashboard({
             >
               <FileTextIcon size={18} className="dir-nav-icon" />
               <span>Bulletins</span>
+            </button>
+
+            <button
+              className={`dir-nav-item ${activeMenu === "reporting" ? "active" : ""}`}
+              onClick={() => handleMenuClick("reporting")}
+            >
+              <DashboardIcon size={18} className="dir-nav-icon" />
+              <span>Reporting</span>
             </button>
 
             <button
@@ -1852,6 +1861,17 @@ export default function DirectorDashboard({
                   exit={{ opacity: 0 }}
                 >
                   <Bulletins user={user} />
+                </motion.div>
+              )}
+
+              {activeMenu === "reporting" && (
+                <motion.div
+                  key="reporting"
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <Reporting />
                 </motion.div>
               )}
             </AnimatePresence>
