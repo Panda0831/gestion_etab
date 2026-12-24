@@ -89,6 +89,14 @@ function BellIcon({ active }: { active: boolean }) {
   );
 }
 
+function MessageNavIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={active ? "var(--primary)" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+  );
+}
+
 interface NavLink {
   to: string;
   label: string;
@@ -107,6 +115,7 @@ const navLinks: NavLink[] = [
   { to: "/emploi-du-temps", label: "Emploi du temps", icon: (a) => <CalendarNavIcon active={a} /> },
   { to: "/club", label: "Clubs", icon: (a) => <ClubIcon active={a} /> },
   { to: "/annonces", label: "Annonces", icon: (a) => <BellIcon active={a} /> },
+  { to: "/messagerie", label: "Messagerie", icon: (a) => <MessageNavIcon active={a} /> },
   { to: "/parametres", label: "Paramètres", icon: (a) => <SettingsIcon active={a} />, roles: ["DIRECTEUR"] },
 ];
 
