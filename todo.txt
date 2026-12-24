@@ -157,8 +157,8 @@ Légende :
 [x] Modèles Prisma : Communication, Discussion, DiscussionMembre, Message
 [x] CRUD backend Communication / Discussion / DiscussionMembre / Message
 [~]Espace messagerie (cf. screenshot-messagerie-DUCezJM2.webp) à intégrer au frontend
-[ ] Fil d'annonces public (visiblePublic = true) sur la page d'accueil
-[ ] Notifications privées par destinataire + marquer comme lu
+[x] Fil d'annonces public (visiblePublic = true) sur la page d'accueil — /annonces + fil sur Home + onglet Directeur
+[x] Notifications privées par destinataire + marquer comme lu — POST/GET /communication, /communication/notifications, PATCH :id/lu + badge non lues
 [ ] Discussions groupes par type : CLASSE / CLUB / EVENEMENT / GENERAL
 [ ] Messagerie temps réel via Socket.io (+ adaptateur Redis pour la mise à l'échelle)
 [ ] Pièces jointes dans les messages (MinIO/S3)
