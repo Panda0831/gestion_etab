@@ -73,7 +73,7 @@ Légende :
 
 --- Étape 7 : Pilotage & reporting (à ajouter) ------------------------------
 [ ] Graphiques d'évolution des inscriptions sur l'année scolaire
-[ ] Taux de réussite / moyennes par classe, matière et période
+[x] Taux de réussite / moyennes par classe, matière et période — /reporting/pedagogie (DIRECTEUR) + onglet Reporting du tableau de bord
 [ ] État des paiements (encaissés / en attente / annulés)
 [ ] Export PDF du rapport annuel de l'établissement
 
