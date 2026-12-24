@@ -51,6 +51,15 @@ export class CommunicationController {
     return this.communicationService.findNotifications(user);
   }
 
+  @Get('destinataires')
+  @Roles(RoleUtilisateur.DIRECTEUR, RoleUtilisateur.SECRETAIRE)
+  @ApiOperation({
+    summary: 'Lister les utilisateurs de l’établissement pour cibler une notification',
+  })
+  findDestinataires(@CurrentUser() user: JwtPayload) {
+    return this.communicationService.findDestinataires(user);
+  }
+
   @Patch(':id/lu')
   @ApiOperation({ summary: 'Marquer une notification comme lue' })
   markAsRead(@Param('id') id: string, @CurrentUser() user: JwtPayload) {

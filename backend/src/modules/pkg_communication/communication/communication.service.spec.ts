@@ -157,4 +157,23 @@ describe('CommunicationService', () => {
     );
     expect(result.lu).toBe(true);
   });
+
+  it('limite les destinataires proposés à l’établissement du token', async () => {
+    prisma.utilisateur.findMany = jest.fn().mockResolvedValue([]);
+
+    await service.findDestinataires(directeur);
+
+    expect(prisma.utilisateur.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { etablissementId: ETAB },
+        select: expect.objectContaining({ id: true, nom: true }),
+      }),
+    );
+  });
+
+  it('refuse la liste des destinataires à un élève', async () => {
+    await expect(service.findDestinataires(eleve)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
 });

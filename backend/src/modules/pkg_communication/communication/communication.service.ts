@@ -124,6 +124,22 @@ export class CommunicationService {
     });
   }
 
+  /** Utilisateurs de l'établissement du token, pour cibler une notification. */
+  async findDestinataires(user: JwtPayload) {
+    this.assertPublishRole(user);
+    return this.prisma.utilisateur.findMany({
+      where: { etablissementId: user.etablissementId },
+      select: {
+        id: true,
+        nom: true,
+        prenom: true,
+        role: true,
+        email: true,
+      },
+      orderBy: [{ nom: 'asc' }, { prenom: 'asc' }],
+    });
+  }
+
   private async findScoped(id: string, user: JwtPayload) {
     const item = await this.prisma.communication.findFirst({
       where: {
