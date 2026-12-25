@@ -6,6 +6,7 @@ import {
 import { PrismaService } from '../../../prisma/prisma.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { NotificationService } from '../notifications/notification.service';
 import { CommunicationService } from './communication.service';
 import { CreateCommunicationDto } from './dto/create-communication.dto';
 
@@ -59,6 +60,10 @@ describe('CommunicationService', () => {
       providers: [
         CommunicationService,
         { provide: PrismaService, useValue: prisma },
+        {
+          provide: NotificationService,
+          useValue: { notifyCommunication: jest.fn().mockResolvedValue(undefined) },
+        },
       ],
     }).compile();
 

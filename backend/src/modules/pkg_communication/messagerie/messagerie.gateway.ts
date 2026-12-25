@@ -5,6 +5,7 @@ import {
   ConnectedSocket,
   MessageBody,
   OnGatewayConnection,
+  OnGatewayDisconnect,
   OnGatewayInit,
   SubscribeMessage,
   WebSocketGateway,
@@ -24,13 +25,18 @@ type AuthSocket = Socket & { data: { user?: JwtPayload } };
 })
 @Injectable()
 export class MessagerieGateway
-  implements OnGatewayInit, OnGatewayConnection, OnModuleDestroy
+  implements
+    OnGatewayInit,
+    OnGatewayConnection,
+    OnGatewayDisconnect,
+    OnModuleDestroy
 {
   @WebSocketServer()
   server?: Server;
 
   private readonly logger = new Logger(MessagerieGateway.name);
   private readonly redisClients: Redis[] = [];
+  private readonly connexionsParUtilisateur = new Map<string, number>();
 
   constructor(
     private readonly jwtService: JwtService,
@@ -109,6 +115,29 @@ export class MessagerieGateway
     await Promise.all(
       discussions.map((d) => client.join(`discussion:${d.id}`)),
     );
+    this.connexionsParUtilisateur.set(
+      user.sub,
+      (this.connexionsParUtilisateur.get(user.sub) ?? 0) + 1,
+    );
+  }
+
+  handleDisconnect(client: AuthSocket) {
+    const userId = client.data.user?.sub;
+    if (!userId) return;
+    const count = (this.connexionsParUtilisateur.get(userId) ?? 1) - 1;
+    if (count > 0) {
+      this.connexionsParUtilisateur.set(userId, count);
+    } else {
+      this.connexionsParUtilisateur.delete(userId);
+    }
+  }
+
+  estConnecte(utilisateurId: string): boolean {
+    return (this.connexionsParUtilisateur.get(utilisateurId) ?? 0) > 0;
+  }
+
+  emitNotification(utilisateurId: string, payload: object) {
+    this.server?.to(`user:${utilisateurId}`).emit('notification:new', payload);
   }
 
   onModuleDestroy() {

@@ -5,6 +5,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { DiscussionService } from '../discussion/discussion.service';
 import { MessagerieGateway } from '../messagerie/messagerie.gateway';
+import { NotificationService } from '../notifications/notification.service';
 import { MessageService } from './message.service';
 
 const ETAB = 'etab-1';
@@ -72,6 +73,10 @@ describe('MessageService', () => {
         { provide: DiscussionService, useValue: discussionService },
         { provide: MessagerieGateway, useValue: gateway },
         { provide: MinioService, useValue: minio },
+        {
+          provide: NotificationService,
+          useValue: { notifyNewMessage: jest.fn().mockResolvedValue(undefined) },
+        },
       ],
     }).compile();
 

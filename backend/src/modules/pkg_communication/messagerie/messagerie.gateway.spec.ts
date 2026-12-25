@@ -111,6 +111,24 @@ describe('MessagerieGateway', () => {
     );
   });
 
+  it('suit les connexions et émet les notifications privées', async () => {
+    const client: any = {
+      data: { user },
+      join: jest.fn().mockResolvedValue(undefined),
+    };
+    expect(gateway.estConnecte('eleve-1')).toBe(false);
+    await gateway.handleConnection(client);
+    expect(gateway.estConnecte('eleve-1')).toBe(true);
+
+    const { server } = makeServer();
+    gateway.server = server as any;
+    gateway.emitNotification('eleve-1', { titre: 'Nouveau message' });
+    expect(server.to).toHaveBeenCalledWith('user:eleve-1');
+
+    gateway.handleDisconnect(client);
+    expect(gateway.estConnecte('eleve-1')).toBe(false);
+  });
+
   it('émet la création de discussion à l’établissement', () => {
     const { server } = makeServer();
     gateway.server = server as any;

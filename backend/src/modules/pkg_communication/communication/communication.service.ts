@@ -11,6 +11,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { NotificationService } from '../notifications/notification.service';
 import { CreateCommunicationDto } from './dto/create-communication.dto';
 import { UpdateCommunicationDto } from './dto/update-communication.dto';
 
@@ -27,7 +28,10 @@ export interface CommunicationFilters {
 
 @Injectable()
 export class CommunicationService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationService: NotificationService,
+  ) {}
 
   private isPublisher(user: JwtPayload) {
     return (
@@ -80,7 +84,7 @@ export class CommunicationService {
       }
     }
 
-    return this.prisma.communication.create({
+    const communication = await this.prisma.communication.create({
       data: {
         etablissementId: user.etablissementId,
         type: dto.type,
@@ -96,6 +100,8 @@ export class CommunicationService {
       },
       include: COMMUNICATION_INCLUDE,
     });
+    await this.notificationService.notifyCommunication(communication);
+    return communication;
   }
 
   findAll(user: JwtPayload, filters: CommunicationFilters = {}) {

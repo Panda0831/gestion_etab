@@ -1,5 +1,6 @@
 import { PrismaService } from '../../../prisma/prisma.service';
 import { Test, TestingModule } from '@nestjs/testing';
+import { NotificationService } from '../notifications/notification.service';
 import { CommunicationController } from './communication.controller';
 import { CommunicationService } from './communication.service';
 
@@ -14,6 +15,10 @@ describe('CommunicationController', () => {
         {
           provide: PrismaService,
           useValue: {},
+        },
+        {
+          provide: NotificationService,
+          useValue: { notifyCommunication: jest.fn() },
         },
       ],
     }).compile();

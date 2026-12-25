@@ -13,6 +13,7 @@ import { MinioService } from '../../../storage/minio.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { DiscussionService } from '../discussion/discussion.service';
 import { MessagerieGateway } from '../messagerie/messagerie.gateway';
+import { NotificationService } from '../notifications/notification.service';
 import { CreateMessageAvecFichierDto } from './dto/create-message-avec-fichier.dto';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { UpdateMessageDto } from './dto/update-message.dto';
@@ -46,6 +47,7 @@ export class MessageService {
     private readonly discussionService: DiscussionService,
     private readonly gateway: MessagerieGateway,
     private readonly minio: MinioService,
+    private readonly notificationService: NotificationService,
   ) {}
 
   async create(dto: CreateMessageDto, user: JwtPayload) {
@@ -59,6 +61,7 @@ export class MessageService {
       include: MESSAGE_INCLUDE,
     });
     this.gateway.emitMessageCreated(message);
+    await this.notificationService.notifyNewMessage(message);
     return message;
   }
 
@@ -89,8 +92,9 @@ export class MessageService {
     const key = `messagerie/${user.etablissementId}/${dto.discussionId}/${randomUUID()}-${nom || `piece${extension}`}`;
     const url = await this.minio.upload(key, file);
 
+    let message;
     try {
-      const message = await this.prisma.message.create({
+      message = await this.prisma.message.create({
         data: {
           discussionId: dto.discussionId,
           expediteurId: user.sub,
@@ -99,12 +103,13 @@ export class MessageService {
         },
         include: MESSAGE_INCLUDE,
       });
-      this.gateway.emitMessageCreated(message);
-      return message;
     } catch (err) {
       await this.minio.deleteByUrl(url).catch(() => {});
       throw err;
     }
+    this.gateway.emitMessageCreated(message);
+    await this.notificationService.notifyNewMessage(message);
+    return message;
   }
 
   async findByDiscussion(discussionId: string, user: JwtPayload) {
