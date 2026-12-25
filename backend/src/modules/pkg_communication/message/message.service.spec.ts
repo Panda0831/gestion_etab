@@ -1,5 +1,6 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { MinioService } from '../../../storage/minio.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { DiscussionService } from '../discussion/discussion.service';
@@ -44,8 +45,15 @@ describe('MessageService', () => {
   let prisma: ReturnType<typeof makePrisma>;
   let discussionService: { assertAccessible: jest.Mock; scopeWhere: jest.Mock };
   let gateway: Record<string, jest.Mock>;
+  let minio: { upload: jest.Mock; deleteByUrl: jest.Mock };
 
   beforeEach(async () => {
+    minio = {
+      upload: jest
+        .fn()
+        .mockResolvedValue('http://localhost:9000/cours/messagerie/etab-1/disc-1/uuid-document.pdf'),
+      deleteByUrl: jest.fn().mockResolvedValue(undefined),
+    };
     prisma = makePrisma();
     discussionService = {
       assertAccessible: jest.fn().mockResolvedValue({ id: 'disc-1' }),
@@ -63,6 +71,7 @@ describe('MessageService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: DiscussionService, useValue: discussionService },
         { provide: MessagerieGateway, useValue: gateway },
+        { provide: MinioService, useValue: minio },
       ],
     }).compile();
 
@@ -86,6 +95,82 @@ describe('MessageService', () => {
     });
     expect(result.contenu).toBe('Bonjour');
     expect(gateway.emitMessageCreated).toHaveBeenCalledWith(result);
+  });
+
+  const fakeFile = (overrides: Record<string, unknown> = {}) =>
+    ({
+      buffer: Buffer.from('contenu'),
+      size: 7,
+      mimetype: 'application/pdf',
+      originalname: 'rapport.pdf',
+      ...overrides,
+    }) as Express.Multer.File;
+
+  it('téléverse la pièce jointe dans MinIO et enregistre son URL', async () => {
+    const result = await service.createWithFile(
+      { discussionId: 'disc-1', contenu: 'Voir pièce jointe' },
+      fakeFile(),
+      eleve,
+    );
+
+    expect(discussionService.assertAccessible).toHaveBeenCalledWith(
+      'disc-1',
+      eleve,
+    );
+    expect(minio.upload).toHaveBeenCalledWith(
+      expect.stringMatching(/^messagerie\/etab-1\/disc-1\/.+-rapport\.pdf$/),
+      expect.objectContaining({ mimetype: 'application/pdf' }),
+    );
+    expect(result.fichierJoint).toBe(
+      'http://localhost:9000/cours/messagerie/etab-1/disc-1/uuid-document.pdf',
+    );
+    expect(gateway.emitMessageCreated).toHaveBeenCalledWith(result);
+  });
+
+  it('rejette un format de pièce jointe non supporté', async () => {
+    await expect(
+      service.createWithFile(
+        { discussionId: 'disc-1' },
+        fakeFile({ mimetype: 'application/x-msdownload', originalname: 'virus.exe' }),
+        eleve,
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(minio.upload).not.toHaveBeenCalled();
+  });
+
+  it('rejette une pièce jointe vide ou trop volumineuse', async () => {
+    await expect(
+      service.createWithFile(
+        { discussionId: 'disc-1' },
+        fakeFile({ size: 0 }),
+        eleve,
+      ),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      service.createWithFile(
+        { discussionId: 'disc-1' },
+        fakeFile({ size: 11 * 1024 * 1024 }),
+        eleve,
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('supprime la pièce jointe MinIO lors de la suppression du message', async () => {
+    prisma.message.findFirst.mockResolvedValue({
+      id: 'msg-1',
+      expediteurId: 'eleve-1',
+      discussionId: 'disc-1',
+      fichierJoint: 'http://localhost:9000/cours/messagerie/fichier.pdf',
+    });
+
+    await service.remove('msg-1', eleve);
+    expect(minio.deleteByUrl).toHaveBeenCalledWith(
+      'http://localhost:9000/cours/messagerie/fichier.pdf',
+    );
+    expect(gateway.emitMessageDeleted).toHaveBeenCalledWith({
+      id: 'msg-1',
+      discussionId: 'disc-1',
+    });
   });
 
   it('liste les messages d’une discussion accessible', async () => {

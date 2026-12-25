@@ -69,6 +69,8 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin123}
       MINIO_BUCKET: ${MINIO_BUCKET:-cours}
       MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
+      # URL publique accessible depuis le navigateur (le conteneur utilise "minio" en interne)
+      MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL:-http://localhost:${MINIO_PORT:-9000}/${MINIO_BUCKET:-cours}}
 
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}

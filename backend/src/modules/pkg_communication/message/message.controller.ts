@@ -6,13 +6,17 @@ import {
   Param,
   Patch,
   Post,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../pkg_auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { CreateMessageAvecFichierDto } from './dto/create-message-avec-fichier.dto';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { UpdateMessageDto } from './dto/update-message.dto';
-import { MessageService } from './message.service';
+import { MessageService, TAILLE_MAX_PIECE_JOINTE } from './message.service';
 
 @ApiTags('Messages')
 @Controller('message')
@@ -23,6 +27,33 @@ export class MessageController {
   @ApiOperation({ summary: 'Envoyer un message dans une discussion accessible' })
   create(@Body() dto: CreateMessageDto, @CurrentUser() user: JwtPayload) {
     return this.messageService.create(dto, user);
+  }
+
+  @Post('avec-fichier')
+  @ApiOperation({ summary: 'Envoyer un message avec une pièce jointe (10 Mo max)' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['discussionId', 'fichier'],
+      properties: {
+        discussionId: { type: 'string', format: 'uuid' },
+        contenu: { type: 'string' },
+        fichier: { type: 'string', format: 'binary' },
+      },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('fichier', {
+      limits: { fileSize: TAILLE_MAX_PIECE_JOINTE, files: 1 },
+    }),
+  )
+  createWithFile(
+    @Body() dto: CreateMessageAvecFichierDto,
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.messageService.createWithFile(dto, file, user);
   }
 
   @Get()
