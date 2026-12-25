@@ -88,6 +88,12 @@ export default function Annonces({ user }: AnnoncesProps) {
   }, [load]);
 
   useEffect(() => {
+    const refresh = () => load();
+    window.addEventListener("communication-updated", refresh);
+    return () => window.removeEventListener("communication-updated", refresh);
+  }, [load]);
+
+  useEffect(() => {
     if (!peutPublier) return;
     let cancelled = false;
     getDestinataires()

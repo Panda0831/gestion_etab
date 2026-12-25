@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import Navbar from "./components/NavBar";
+import RealtimeNotifications from "./components/RealtimeNotifications";
 import Login from "./components/Login";
 import Home from "./pages/Home";
 import Inscription from "./pages/Inscription";
@@ -229,6 +230,7 @@ function App() {
     <BrowserRouter>
       <div className={`app-container ${user ? "app-logged-in" : "app-guest"} ${isDirector ? "app-director-mode" : ""}`}>
         {!isDirector && <Navbar user={user} onLogout={handleLogout} />}
+        <RealtimeNotifications user={user} />
         <AnimatedRoutes
           user={user}
           onLoginSuccess={handleLoginSuccess}

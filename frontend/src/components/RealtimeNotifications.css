@@ -1,0 +1,115 @@
+.rtn-prompt,
+.rtn-toast {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 360px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--neutral-800, #1e293b);
+  border: 1px solid var(--neutral-200, #e2e8f0);
+  box-shadow: 0 12px 34px rgba(15, 23, 42, 0.16);
+  font-size: 13px;
+  animation: rtn-slide-in 0.25s ease-out;
+}
+
+.rtn-toast {
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+.rtn-toast-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 18px;
+}
+
+.rtn-toast-body strong {
+  font-size: 14px;
+  color: var(--neutral-900, #0f172a);
+}
+
+.rtn-toast-body span {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--neutral-500, #64748b);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rtn-btn {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--primary, #2563eb);
+  border: none;
+  border-radius: 8px;
+  padding: 7px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rtn-link {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary, #2563eb);
+  text-decoration: none;
+}
+
+.rtn-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  background: transparent;
+  border: none;
+  color: var(--neutral-400, #94a3b8);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.dir-layout .rtn-prompt,
+.dir-layout .rtn-toast {
+  background: #0c2c24;
+  color: var(--text, #e7eef5);
+  border-color: var(--border, rgba(255, 255, 255, 0.12));
+}
+
+.dir-layout .rtn-toast-body strong {
+  color: var(--text, #e7eef5);
+}
+
+.dir-layout .rtn-toast-body span {
+  color: var(--text-3, #9fb3ad);
+}
+
+.dir-layout .rtn-btn {
+  background: var(--accent, #34d399);
+  color: var(--accent-ink, #04241c);
+}
+
+.dir-layout .rtn-link {
+  color: var(--accent, #34d399);
+}
+
+@keyframes rtn-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
