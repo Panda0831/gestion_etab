@@ -3,6 +3,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { DiscussionService } from '../discussion/discussion.service';
+import { MessagerieGateway } from '../messagerie/messagerie.gateway';
 import { MessageService } from './message.service';
 
 const ETAB = 'etab-1';
@@ -42,6 +43,7 @@ describe('MessageService', () => {
   let service: MessageService;
   let prisma: ReturnType<typeof makePrisma>;
   let discussionService: { assertAccessible: jest.Mock; scopeWhere: jest.Mock };
+  let gateway: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     prisma = makePrisma();
@@ -49,12 +51,18 @@ describe('MessageService', () => {
       assertAccessible: jest.fn().mockResolvedValue({ id: 'disc-1' }),
       scopeWhere: jest.fn().mockReturnValue({ etablissementId: ETAB }),
     };
+    gateway = {
+      emitMessageCreated: jest.fn(),
+      emitMessageUpdated: jest.fn(),
+      emitMessageDeleted: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MessageService,
         { provide: PrismaService, useValue: prisma },
         { provide: DiscussionService, useValue: discussionService },
+        { provide: MessagerieGateway, useValue: gateway },
       ],
     }).compile();
 
@@ -77,6 +85,7 @@ describe('MessageService', () => {
       contenu: 'Bonjour',
     });
     expect(result.contenu).toBe('Bonjour');
+    expect(gateway.emitMessageCreated).toHaveBeenCalledWith(result);
   });
 
   it('liste les messages d’une discussion accessible', async () => {

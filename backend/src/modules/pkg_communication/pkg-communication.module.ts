@@ -16,6 +16,8 @@ import { MessageService } from './message/message.service';
 import { FournitureController } from './fourniture/fourniture.controller';
 import { FournitureService } from './fourniture/fourniture.service';
 
+import { MessagerieGateway } from './messagerie/messagerie.gateway';
+
 @Module({
   controllers: [
     CommunicationController,
@@ -30,6 +32,7 @@ import { FournitureService } from './fourniture/fourniture.service';
     DiscussionMembreService,
     MessageService,
     FournitureService,
+    MessagerieGateway,
   ],
   exports: [
     CommunicationService,

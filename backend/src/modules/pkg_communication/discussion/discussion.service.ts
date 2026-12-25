@@ -7,6 +7,7 @@ import {
 import { Prisma, RoleUtilisateur, TypeDiscussion } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { MessagerieGateway } from '../messagerie/messagerie.gateway';
 import { CreateDiscussionDto } from './dto/create-discussion.dto';
 import { UpdateDiscussionDto } from './dto/update-discussion.dto';
 
@@ -35,7 +36,10 @@ export interface DiscussionFilters {
 
 @Injectable()
 export class DiscussionService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly gateway: MessagerieGateway,
+  ) {}
 
   private assertCreateRole(user: JwtPayload) {
     if (
@@ -183,7 +187,7 @@ export class DiscussionService {
       ...new Set([user.sub, ...referenceMembers, ...extraIds]),
     ];
 
-    return this.prisma.discussion.create({
+    const discussion = await this.prisma.discussion.create({
       data: {
         etablissementId: user.etablissementId,
         nom: dto.nom,
@@ -193,6 +197,12 @@ export class DiscussionService {
       },
       include: DISCUSSION_INCLUDE,
     });
+    this.gateway.emitDiscussionCreated(discussion);
+    this.gateway.emitMembersChanged(
+      discussion.id,
+      memberIds.filter((id) => id !== user.sub),
+    );
+    return discussion;
   }
 
   findAll(user: JwtPayload, filters: DiscussionFilters = {}) {
@@ -227,16 +237,20 @@ export class DiscussionService {
     if (!dto.nom) {
       throw new BadRequestException('Seul le nom d’une discussion peut être modifié');
     }
-    return this.prisma.discussion.update({
+    const discussion = await this.prisma.discussion.update({
       where: { id },
       data: { nom: dto.nom },
       include: DISCUSSION_INCLUDE,
     });
+    this.gateway.emitDiscussionUpdated(id, discussion.etablissementId);
+    return discussion;
   }
 
   async remove(id: string, user: JwtPayload) {
     this.assertDeleteRole(user);
-    await this.assertAccessible(id, user);
-    return this.prisma.discussion.delete({ where: { id } });
+    const item = await this.assertAccessible(id, user);
+    const deleted = await this.prisma.discussion.delete({ where: { id } });
+    this.gateway.emitDiscussionDeleted(id, item.etablissementId);
+    return deleted;
   }
 }

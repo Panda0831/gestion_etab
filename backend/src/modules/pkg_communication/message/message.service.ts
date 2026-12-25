@@ -7,6 +7,7 @@ import { Prisma, RoleUtilisateur } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { DiscussionService } from '../discussion/discussion.service';
+import { MessagerieGateway } from '../messagerie/messagerie.gateway';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { UpdateMessageDto } from './dto/update-message.dto';
 
@@ -22,11 +23,12 @@ export class MessageService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly discussionService: DiscussionService,
+    private readonly gateway: MessagerieGateway,
   ) {}
 
   async create(dto: CreateMessageDto, user: JwtPayload) {
     await this.discussionService.assertAccessible(dto.discussionId, user);
-    return this.prisma.message.create({
+    const message = await this.prisma.message.create({
       data: {
         discussionId: dto.discussionId,
         expediteurId: user.sub,
@@ -34,6 +36,8 @@ export class MessageService {
       },
       include: MESSAGE_INCLUDE,
     });
+    this.gateway.emitMessageCreated(message);
+    return message;
   }
 
   async findByDiscussion(discussionId: string, user: JwtPayload) {
@@ -79,16 +83,23 @@ export class MessageService {
   async update(id: string, dto: UpdateMessageDto, user: JwtPayload) {
     const item = await this.findOne(id, user);
     this.assertCanEdit(item, user);
-    return this.prisma.message.update({
+    const message = await this.prisma.message.update({
       where: { id },
       data: { contenu: dto.contenu },
       include: MESSAGE_INCLUDE,
     });
+    this.gateway.emitMessageUpdated(message);
+    return message;
   }
 
   async remove(id: string, user: JwtPayload) {
     const item = await this.findOne(id, user);
     this.assertCanEdit(item, user);
-    return this.prisma.message.delete({ where: { id } });
+    const deleted = await this.prisma.message.delete({ where: { id } });
+    this.gateway.emitMessageDeleted({
+      id,
+      discussionId: item.discussionId,
+    });
+    return deleted;
   }
 }

@@ -7,12 +7,14 @@ import { RoleUtilisateur } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { DiscussionService } from '../discussion/discussion.service';
+import { MessagerieGateway } from '../messagerie/messagerie.gateway';
 
 @Injectable()
 export class DiscussionMembreService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly discussionService: DiscussionService,
+    private readonly gateway: MessagerieGateway,
   ) {}
 
   private isManager(user: JwtPayload) {
@@ -58,7 +60,7 @@ export class DiscussionMembreService {
       );
     }
 
-    return this.prisma.discussionMembre.upsert({
+    const membre = await this.prisma.discussionMembre.upsert({
       where: {
         discussionId_utilisateurId: { discussionId, utilisateurId },
       },
@@ -70,6 +72,8 @@ export class DiscussionMembreService {
         },
       },
     });
+    this.gateway.emitMembersChanged(discussionId, [utilisateurId]);
+    return membre;
   }
 
   async remove(
@@ -83,8 +87,10 @@ export class DiscussionMembreService {
       );
     }
     await this.discussionService.assertAccessible(discussionId, user);
-    return this.prisma.discussionMembre.deleteMany({
+    const result = await this.prisma.discussionMembre.deleteMany({
       where: { discussionId, utilisateurId },
     });
+    this.gateway.emitMembersChanged(discussionId, [utilisateurId]);
+    return result;
   }
 }

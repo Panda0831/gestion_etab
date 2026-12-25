@@ -3,6 +3,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { DiscussionService } from '../discussion/discussion.service';
+import { MessagerieGateway } from '../messagerie/messagerie.gateway';
 import { DiscussionMembreService } from './discussion-membre.service';
 
 const ETAB = 'etab-1';
@@ -18,8 +19,10 @@ describe('DiscussionMembreService', () => {
   let service: DiscussionMembreService;
   let prisma: any;
   let discussionService: { assertAccessible: jest.Mock };
+  let gateway: { emitMembersChanged: jest.Mock };
 
   beforeEach(async () => {
+    gateway = { emitMembersChanged: jest.fn() };
     prisma = {
       utilisateur: {
         findFirst: jest.fn().mockResolvedValue({ id: 'eleve-2' }),
@@ -39,6 +42,7 @@ describe('DiscussionMembreService', () => {
         DiscussionMembreService,
         { provide: PrismaService, useValue: prisma },
         { provide: DiscussionService, useValue: discussionService },
+        { provide: MessagerieGateway, useValue: gateway },
       ],
     }).compile();
 

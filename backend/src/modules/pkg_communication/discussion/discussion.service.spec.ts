@@ -6,6 +6,7 @@ import {
 import { PrismaService } from '../../../prisma/prisma.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { MessagerieGateway } from '../messagerie/messagerie.gateway';
 import { DiscussionService } from './discussion.service';
 
 const ETAB = 'etab-1';
@@ -64,13 +65,21 @@ const makePrisma = () => ({
 describe('DiscussionService', () => {
   let service: DiscussionService;
   let prisma: ReturnType<typeof makePrisma>;
+  let gateway: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     prisma = makePrisma();
+    gateway = {
+      emitDiscussionCreated: jest.fn(),
+      emitDiscussionUpdated: jest.fn(),
+      emitDiscussionDeleted: jest.fn(),
+      emitMembersChanged: jest.fn(),
+    };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DiscussionService,
         { provide: PrismaService, useValue: prisma },
+        { provide: MessagerieGateway, useValue: gateway },
       ],
     }).compile();
 
