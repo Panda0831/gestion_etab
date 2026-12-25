@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Socket } from "socket.io-client";
 import { User } from "../../types/auth";
 import { Destinataire } from "../../types/communication";
 import { Classe } from "../../types/structure";
@@ -22,6 +23,7 @@ import {
   sendMessage,
 } from "../../services/messagerieService";
 import { get } from "../../services/api";
+import { connectMessagerieSocket } from "../../services/socket";
 import "./Messagerie.css";
 
 type Filtre = "TOUTES" | TypeDiscussion;
@@ -52,6 +54,14 @@ const formatHeure = (value: string) =>
 
 const membreLabel = (m?: { prenom: string; nom: string } | null) =>
   m ? `${m.prenom} ${m.nom}`.trim() : "Utilisateur";
+
+const mergeMessage = (prev: MessageItem[], incoming: MessageItem) => {
+  const without = prev.filter((m) => m.id !== incoming.id);
+  return [...without, incoming].sort(
+    (a, b) =>
+      new Date(a.dateEnvoi).getTime() - new Date(b.dateEnvoi).getTime(),
+  );
+};
 
 export default function Messagerie({ user }: { user: User }) {
   const peutCreer =
@@ -86,9 +96,13 @@ export default function Messagerie({ user }: { user: User }) {
     Array<{ id: string; utilisateurId: string; utilisateur: any }>
   >([]);
   const [addMembreId, setAddMembreId] = useState("");
+  const [connected, setConnected] = useState(false);
+  const socketRef = useRef<Socket | null>(null);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
 
-  const loadDiscussions = useCallback(async () => {
-    setLoading(true);
+  const loadDiscussions = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const list = await getDiscussions();
@@ -97,13 +111,15 @@ export default function Messagerie({ user }: { user: User }) {
         prev && list.some((d) => d.id === prev) ? prev : list[0]?.id ?? "",
       );
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Impossible de charger les discussions.",
-      );
+      if (!silent) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Impossible de charger les discussions.",
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -147,16 +163,84 @@ export default function Messagerie({ user }: { user: User }) {
     loadThread(selectedId);
   }, [selectedId, loadThread]);
 
-  // Rafraîchissement léger en attendant le temps réel Socket.io
+  const showMembresRef = useRef(showMembres);
+  showMembresRef.current = showMembres;
+
+  // Temps réel : abonnement aux événements du namespace /messagerie
   useEffect(() => {
-    if (!selectedId) return;
-    const timer = window.setInterval(() => {
-      getMessages(selectedId)
-        .then(setMessages)
-        .catch(() => {});
-    }, 8000);
-    return () => window.clearInterval(timer);
-  }, [selectedId]);
+    let socket: Socket;
+    try {
+      socket = connectMessagerieSocket();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Temps réel indisponible.");
+      return;
+    }
+    socketRef.current = socket;
+
+    socket.on("connect", () => setConnected(true));
+    socket.on("disconnect", () => setConnected(false));
+
+    socket.on("message:created", (message: MessageItem) => {
+      if (message.discussionId === selectedIdRef.current) {
+        setMessages((prev) => mergeMessage(prev, message));
+      }
+      loadDiscussions(true);
+    });
+
+    socket.on("message:updated", (message: MessageItem) => {
+      if (message.discussionId === selectedIdRef.current) {
+        setMessages((prev) => mergeMessage(prev, message));
+      }
+      loadDiscussions(true);
+    });
+
+    socket.on(
+      "message:deleted",
+      (payload: { id: string; discussionId: string }) => {
+        if (payload.discussionId === selectedIdRef.current) {
+          setMessages((prev) => prev.filter((m) => m.id !== payload.id));
+        }
+        loadDiscussions(true);
+      },
+    );
+
+    socket.on("discussion:created", (payload: { id: string }) => {
+      socket.emit("join-discussion", payload.id);
+      loadDiscussions(true);
+    });
+
+    socket.on("discussion:updated", (payload: { id: string }) => {
+      if (payload.id === selectedIdRef.current) {
+        loadThread(payload.id);
+        if (showMembresRef.current) {
+          getDiscussionMembres(payload.id)
+            .then(setMembres)
+            .catch(() => {});
+        }
+      }
+      loadDiscussions(true);
+    });
+
+    socket.on("discussion:deleted", (payload: { id: string }) => {
+      if (payload.id === selectedIdRef.current) {
+        setSelectedId("");
+      }
+      loadDiscussions(true);
+    });
+
+    return () => {
+      socket.removeAllListeners();
+      socket.disconnect();
+      socketRef.current = null;
+      setConnected(false);
+    };
+  }, [loadDiscussions, loadThread]);
+
+  useEffect(() => {
+    if (connected && selectedId) {
+      socketRef.current?.emit("join-discussion", selectedId);
+    }
+  }, [connected, selectedId]);
 
   useEffect(() => {
     if (!showMembres || !selectedId) return;
@@ -186,7 +270,7 @@ export default function Messagerie({ user }: { user: User }) {
     setSending(true);
     try {
       const created = await sendMessage(selectedId, contenu.trim());
-      setMessages((prev) => [...prev, created]);
+      setMessages((prev) => mergeMessage(prev, created));
       setContenu("");
       loadDiscussions();
     } catch (err) {
@@ -296,15 +380,28 @@ export default function Messagerie({ user }: { user: User }) {
             Discussions groupées par classe, club, événement ou périmètre général.
           </p>
         </div>
-        {peutCreer && (
-          <button
-            type="button"
-            className="msg-btn msg-btn--primary"
-            onClick={() => setShowCreate((v) => !v)}
+        <div className="msg-header-actions">
+          <span
+            className={`msg-live ${connected ? "msg-live--on" : "msg-live--off"}`}
+            title={
+              connected
+                ? "Connecté au serveur temps réel"
+                : "Connexion temps réel indisponible"
+            }
           >
-            {showCreate ? "Fermer" : "+ Nouvelle discussion"}
-          </button>
-        )}
+            <i className="msg-live-dot" />
+            {connected ? "En direct" : "Hors ligne"}
+          </span>
+          {peutCreer && (
+            <button
+              type="button"
+              className="msg-btn msg-btn--primary"
+              onClick={() => setShowCreate((v) => !v)}
+            >
+              {showCreate ? "Fermer" : "+ Nouvelle discussion"}
+            </button>
+          )}
+        </div>
       </header>
 
       {showCreate && peutCreer && (

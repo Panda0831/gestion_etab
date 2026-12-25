@@ -37,6 +37,47 @@
   color: var(--neutral-500);
 }
 
+.msg-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.msg-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--neutral-200);
+  background: #fff;
+  color: var(--neutral-500);
+}
+
+.msg-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.msg-live--on {
+  color: #15803d;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.msg-live--on .msg-live-dot {
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.15);
+}
+
+.msg-live--off {
+  color: var(--neutral-400);
+}
+
 .msg-btn {
   font: inherit;
   font-size: 13px;
@@ -549,6 +590,22 @@
 .dir-layout .msg-member-add select option {
   background: #04241c;
   color: #e7eef5;
+}
+
+.dir-layout .msg-live {
+  background: var(--glass);
+  border-color: var(--border);
+  color: var(--text-3);
+}
+
+.dir-layout .msg-live--on {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.dir-layout .msg-live--on .msg-live-dot {
+  box-shadow: 0 0 0 3px var(--accent-line);
 }
 
 .dir-layout .msg-btn--primary {
