@@ -482,15 +482,82 @@
   word-break: break-word;
 }
 
+.msg-bubble-file {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+  word-break: break-all;
+}
+
+.msg-bubble-file:hover {
+  text-decoration: underline;
+}
+
+.msg-bubble-thumb {
+  max-width: 220px;
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--neutral-200);
+}
+
 .msg-composer {
   display: flex;
+  align-items: flex-end;
   gap: 10px;
   padding: 14px 22px;
   border-top: 1px solid var(--neutral-100);
 }
 
-.msg-composer input {
+.msg-composer-main {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.msg-composer-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.msg-composer-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  max-width: 100%;
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-composer-file button {
+  background: transparent;
+  border: none;
+  color: var(--error);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0;
+}
+
+.msg-composer-input {
+  flex: 1;
+  min-width: 0;
   font: inherit;
   font-size: 14px;
   color: var(--neutral-800);
@@ -501,7 +568,7 @@
   outline: none;
 }
 
-.msg-composer input:focus {
+.msg-composer-input:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
@@ -580,7 +647,7 @@
 .dir-layout .msg-field input,
 .dir-layout .msg-field select,
 .dir-layout .msg-member-add select,
-.dir-layout .msg-composer input {
+.dir-layout .msg-composer-input {
   background: rgba(4, 36, 28, 0.7);
   border-color: var(--border-strong);
   color: var(--text);
@@ -663,4 +730,18 @@
 .dir-layout .msg-members h3,
 .dir-layout .msg-member-chip {
   color: var(--text);
+}
+
+.dir-layout .msg-bubble-file {
+  color: var(--accent);
+}
+
+.dir-layout .msg-bubble-thumb {
+  border-color: var(--border-strong);
+}
+
+.dir-layout .msg-composer-file {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-line);
 }

@@ -21,6 +21,7 @@ import {
   getMessages,
   removeDiscussionMembre,
   sendMessage,
+  sendMessageWithFile,
 } from "../../services/messagerieService";
 import { get } from "../../services/api";
 import { connectMessagerieSocket } from "../../services/socket";
@@ -55,6 +56,15 @@ const formatHeure = (value: string) =>
 const membreLabel = (m?: { prenom: string; nom: string } | null) =>
   m ? `${m.prenom} ${m.nom}`.trim() : "Utilisateur";
 
+const nomPieceJointe = (url: string) =>
+  decodeURIComponent(url.split("?")[0].split("/").pop() ?? "Pièce jointe").replace(
+    /^[0-9a-f-]{36}-/i,
+    "",
+  );
+
+const estImage = (url: string) =>
+  /\.(png|jpe?g|gif|webp|bmp)$/i.test(url.split("?")[0]);
+
 const mergeMessage = (prev: MessageItem[], incoming: MessageItem) => {
   const without = prev.filter((m) => m.id !== incoming.id);
   return [...without, incoming].sort(
@@ -79,6 +89,8 @@ export default function Messagerie({ user }: { user: User }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [contenu, setContenu] = useState("");
+  const [fichier, setFichier] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);
 
   const [showCreate, setShowCreate] = useState(false);
@@ -266,13 +278,17 @@ export default function Messagerie({ user }: { user: User }) {
 
   const envoyer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedId || !contenu.trim()) return;
+    if (!selectedId || (!contenu.trim() && !fichier)) return;
     setSending(true);
     try {
-      const created = await sendMessage(selectedId, contenu.trim());
+      const created = fichier
+        ? await sendMessageWithFile(selectedId, contenu.trim(), fichier)
+        : await sendMessage(selectedId, contenu.trim());
       setMessages((prev) => mergeMessage(prev, created));
       setContenu("");
-      loadDiscussions();
+      setFichier(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      loadDiscussions(true);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Impossible d'envoyer le message.",
@@ -545,7 +561,7 @@ export default function Messagerie({ user }: { user: User }) {
                         <strong>{d.nom}</strong>
                         <span className="msg-discussion-meta">
                           {last
-                            ? `${membreLabel(last.expediteur)} : ${last.contenu}`
+                            ? `${membreLabel(last.expediteur)} : ${last.contenu || `📎 ${nomPieceJointe(last.fichierJoint ?? "")}`}`
                             : "Aucun message"}
                         </span>
                         <span className="msg-discussion-count">
@@ -660,7 +676,25 @@ export default function Messagerie({ user }: { user: User }) {
                           <strong>{membreLabel(m.expediteur)}</strong>
                           <time>{formatHeure(m.dateEnvoi)}</time>
                         </div>
-                        <p>{m.contenu}</p>
+                        {m.contenu && <p>{m.contenu}</p>}
+                        {m.fichierJoint && (
+                          <a
+                            className="msg-bubble-file"
+                            href={m.fichierJoint}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            download
+                          >
+                            {estImage(m.fichierJoint) && (
+                              <img
+                                className="msg-bubble-thumb"
+                                src={m.fichierJoint}
+                                alt={nomPieceJointe(m.fichierJoint)}
+                              />
+                            )}
+                            <span>📎 {nomPieceJointe(m.fichierJoint)}</span>
+                          </a>
+                        )}
                       </div>
                     );
                   })
@@ -669,15 +703,59 @@ export default function Messagerie({ user }: { user: User }) {
 
               <form className="msg-composer" onSubmit={envoyer}>
                 <input
-                  maxLength={5000}
-                  placeholder="Écrire un message…"
-                  value={contenu}
-                  onChange={(e) => setContenu(e.target.value)}
+                  ref={fileInputRef}
+                  type="file"
+                  hidden
+                  onChange={(e) => {
+                    const selected = e.target.files?.[0] ?? null;
+                    if (selected && selected.size > 10 * 1024 * 1024) {
+                      setError("Le fichier dépasse la limite de 10 Mo.");
+                      e.target.value = "";
+                      return;
+                    }
+                    setError(null);
+                    setFichier(selected);
+                  }}
                 />
+                <div className="msg-composer-main">
+                  {fichier && (
+                    <div className="msg-composer-file">
+                      <span>📎 {fichier.name}</span>
+                      <button
+                        type="button"
+                        aria-label="Retirer la pièce jointe"
+                        onClick={() => {
+                          setFichier(null);
+                          if (fileInputRef.current)
+                            fileInputRef.current.value = "";
+                        }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  )}
+                  <div className="msg-composer-row">
+                    <button
+                      type="button"
+                      className="msg-btn msg-btn--ghost"
+                      onClick={() => fileInputRef.current?.click()}
+                      title="Joindre un fichier (10 Mo max)"
+                    >
+                      📎 Joindre
+                    </button>
+                    <input
+                      className="msg-composer-input"
+                      maxLength={5000}
+                      placeholder="Écrire un message…"
+                      value={contenu}
+                      onChange={(e) => setContenu(e.target.value)}
+                    />
+                  </div>
+                </div>
                 <button
                   type="submit"
                   className="msg-btn msg-btn--primary"
-                  disabled={sending || !contenu.trim()}
+                  disabled={sending || (!contenu.trim() && !fichier)}
                 >
                   {sending ? "Envoi…" : "Envoyer"}
                 </button>

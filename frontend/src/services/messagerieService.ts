@@ -1,4 +1,4 @@
-import { del, get, post } from "./api";
+import { del, get, post, upload } from "./api";
 import {
   CreateDiscussionPayload,
   DiscussionDetail,
@@ -35,6 +35,18 @@ export const sendMessage = (
     discussionId,
     contenu,
   });
+
+export const sendMessageWithFile = (
+  discussionId: string,
+  contenu: string,
+  fichier: File,
+): Promise<MessageItem> => {
+  const formData = new FormData();
+  formData.append("discussionId", discussionId);
+  formData.append("contenu", contenu);
+  formData.append("fichier", fichier);
+  return upload<MessageItem>("/message/avec-fichier", formData);
+};
 
 export const getDiscussionMembres = (
   discussionId: string,
