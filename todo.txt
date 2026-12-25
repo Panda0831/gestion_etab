@@ -161,7 +161,7 @@ Légende :
 [x] Notifications privées par destinataire + marquer comme lu — POST/GET /communication, /communication/notifications, PATCH :id/lu + badge non lues
 [x] Discussions groupes par type : CLASSE / CLUB / EVENEMENT / GENERAL — /discussion, /message, /discussion-membre + écran /messagerie
 [x] Messagerie temps réel via Socket.io (+ adaptateur Redis pour la mise à l'échelle) — gateway /messagerie, événements messages/discussions, client temps réel + indicateur En direct
-[ ] Pièces jointes dans les messages (MinIO/S3)
+[x] Pièces jointes dans les messages (MinIO/S3) — POST /message/avec-fichier, Upload + aperçu, suppression MinIO associée
 [ ] Notifications push/email lors d'un nouveau message ou d'une annonce
 
 ================================================================================
