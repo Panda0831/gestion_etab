@@ -174,7 +174,7 @@ Légende :
 [x] Création d'un événement (dates, lieu, budget estimé, organisateurs) — POST /club-evenement/evenement + scoplage des organisateurs
 [x] Validation / annulation d'un événement par le Directeur (statut VALIDE / ANNULE) — transitions contrôlées, boutons dans l'espace Directeur
 [x] Activités d'un club : agenda, dates, lieux — /activite scoplé, tri chronologique et édition/suppression
-[ ] Adhésion d'élèves à un club / un événement depuis l'espace Élève
+[x] Adhésion d'élèves à un club / un événement depuis l'espace Élève — inscriptions réservées aux entités VALIDE non terminées, écran Mes clubs & événements
 [ ] Discussion de groupe automatiquement créée pour chaque club / événement
 
 ================================================================================
