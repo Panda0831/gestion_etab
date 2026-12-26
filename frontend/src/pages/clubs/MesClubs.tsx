@@ -1,20 +1,32 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getClubsEvenementByUtilisateur } from "../../services/clubEvenementService";
 import { get, post, del } from "../../services/api";
 import { User } from "../../types/auth";
 import "./MesClubs.css";
 
-interface Club {
+type TypeItem = "CLUB" | "EVENEMENT";
+
+interface Membre {
   id: string;
-  nom: string;
-  description?: string;
-  responsableId: string;
-  statut: string;
-  membres: { id: string; role: string; utilisateurId: string }[];
+  role: string;
+  utilisateurId: string;
 }
 
-/** Renvoie les initiales d'un nom de club (max 2 lettres). */
+interface Item {
+  id: string;
+  nom: string;
+  type: TypeItem;
+  description?: string;
+  responsableId: string | null;
+  statut: string;
+  dateDebut?: string | null;
+  dateFin?: string | null;
+  lieu?: string | null;
+  membres: Membre[];
+}
+
+/** Renvoie les initiales d'un nom de club ou d'événement (max 2 lettres). */
 function getInitiales(nom: string): string {
   return nom
     .split(/\s+/)
@@ -24,100 +36,225 @@ function getInitiales(nom: string): string {
     .join("");
 }
 
+const formaterDate = (iso?: string | null): string => {
+  if (!iso) return "";
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+};
+
 export default function MesClubs({ user }: { user: User }) {
-  const [myClubs, setMyClubs] = useState<Club[]>([]);
-  const [availableClubs, setAvailableClubs] = useState<Club[]>([]);
+  const [mesClubs, setMesClubs] = useState<Item[]>([]);
+  const [mesEvenements, setMesEvenements] = useState<Item[]>([]);
+  const [clubsDispo, setClubsDispo] = useState<Item[]>([]);
+  const [evenementsDispo, setEvenementsDispo] = useState<Item[]>([]);
   const [chargement, setChargement] = useState(true);
   const [actionEnCours, setActionEnCours] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [succes, setSucces] = useState<string | null>(null);
 
-  const chargerDonnees = async () => {
+  const chargerDonnees = useCallback(async () => {
     setChargement(true);
     setErreur(null);
     try {
-      const mesClubsDonnees: Club[] = await getClubsEvenementByUtilisateur(user.id, "CLUB");
-      setMyClubs(mesClubsDonnees);
+      const [clubPerso, eventPerso, tousClubs, tousEvents] = await Promise.all([
+        getClubsEvenementByUtilisateur(user.id, "CLUB"),
+        getClubsEvenementByUtilisateur(user.id, "EVENEMENT"),
+        get<Item[]>("/club-evenement?type=CLUB"),
+        get<Item[]>("/club-evenement?type=EVENEMENT"),
+      ]);
+      setMesClubs(clubPerso);
+      setMesEvenements(eventPerso);
 
-      const tousLesClubs: Club[] = await get("/club-evenement?type=CLUB");
-      const mesClubsIds = new Set(mesClubsDonnees.map((c) => c.id));
-      const dispo = tousLesClubs.filter(
-        (club) =>
-          club.statut === "VALIDE" &&
-          club.responsableId !== user.id &&
-          !mesClubsIds.has(club.id)
-      );
-      setAvailableClubs(dispo);
-    } catch {
-      setErreur("Impossible de charger les clubs.");
+      const dejaMembres = new Set([...clubPerso, ...eventPerso].map((c) => c.id));
+      const maintenant = Date.now();
+      const estDisponible = (item: Item) =>
+        item.statut === "VALIDE" &&
+        item.responsableId !== user.id &&
+        !dejaMembres.has(item.id) &&
+        (item.type !== "EVENEMENT" ||
+          !item.dateFin ||
+          new Date(item.dateFin).getTime() >= maintenant);
+
+      setClubsDispo(tousClubs.filter(estDisponible));
+      setEvenementsDispo(tousEvents.filter(estDisponible));
+    } catch (err) {
+      setErreur((err as Error).message || "Impossible de charger les clubs et événements.");
     } finally {
       setChargement(false);
     }
-  };
+  }, [user.id]);
 
   useEffect(() => {
     chargerDonnees();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user.id]);
+  }, [chargerDonnees]);
 
-  const rejoindre = async (clubId: string) => {
-    setActionEnCours(clubId);
+  const rejoindre = async (item: Item) => {
+    setActionEnCours(item.id);
     setErreur(null);
     setSucces(null);
     try {
       await post("/club-evenement-membre", {
-        clubEvenementId: clubId,
+        clubEvenementId: item.id,
         utilisateurId: user.id,
         role: "MEMBRE",
       });
-      setSucces("Vous avez rejoint le club !");
+      setSucces(
+        item.type === "CLUB"
+          ? `Vous avez rejoint le club « ${item.nom} » !`
+          : `Vous êtes inscrit à l'événement « ${item.nom} » !`,
+      );
       await chargerDonnees();
-    } catch {
-      setErreur("Impossible de rejoindre ce club.");
+    } catch (err) {
+      setErreur((err as Error).message || "Impossible de rejoindre ce club ou événement.");
     } finally {
       setActionEnCours(null);
     }
   };
 
-  const quitterClub = async (club: Club) => {
+  const quitter = async (item: Item) => {
     setErreur(null);
     setSucces(null);
 
-    if (club.responsableId === user.id) {
+    if (item.responsableId === user.id) {
       alert(
-        "❌ Action impossible : Vous êtes le responsable de ce club. Vous devez nommer un nouveau responsable (depuis l'Espace Bureau) avant de pouvoir quitter le club."
+        `❌ Action impossible : Vous êtes le responsable de « ${item.nom} ». Vous devez nommer un nouveau responsable (depuis l'Espace Bureau) avant de pouvoir quitter.`
       );
       return;
     }
 
-    const membreId = club.membres[0]?.id;
+    const membreId = item.membres?.[0]?.id;
     if (!membreId) return;
 
-    if (window.confirm(`Êtes-vous sûr de vouloir quitter le club "${club.nom}" ?`)) {
-      setActionEnCours(club.id);
+    const label = item.type === "CLUB" ? "quitter le club" : "vous désinscrire de l'événement";
+    if (window.confirm(`Êtes-vous sûr de vouloir ${label} « ${item.nom} » ?`)) {
+      setActionEnCours(item.id);
       try {
         await del(`/club-evenement-membre/${membreId}`);
-        setSucces(`Vous avez quitté le club "${club.nom}".`);
+        setSucces(
+          item.type === "CLUB"
+            ? `Vous avez quitté le club « ${item.nom} ».`
+            : `Vous êtes désinscrit de « ${item.nom} ».`,
+        );
         await chargerDonnees();
-      } catch {
-        setErreur("Impossible de quitter le club.");
+      } catch (err) {
+        setErreur((err as Error).message || "Impossible de quitter ce club ou événement.");
       } finally {
         setActionEnCours(null);
       }
     }
   };
 
+  const renderCarte = (item: Item, joinable: boolean, index: number) => {
+    const estResponsable = item.responsableId === user.id;
+    const roleMembre = item.membres?.[0]?.role || "MEMBRE";
+    const accesBureau = estResponsable || roleMembre === "BUREAU";
+    const dates = [
+      formaterDate(item.dateDebut),
+      formaterDate(item.dateFin),
+    ]
+      .filter(Boolean)
+      .join(" → ");
+
+    return (
+      <article
+        key={item.id}
+        className={`mc-card ${joinable ? "mc-card--joinable" : ""}`}
+        style={{ animationDelay: `${index * 0.04}s` }}
+      >
+        <div className="mc-card-head">
+          <div className="mc-avatar" aria-hidden="true">
+            {getInitiales(item.nom)}
+          </div>
+          <div className="mc-card-head-text">
+            <h3 className="mc-card-name" title={item.nom}>
+              {item.nom}
+            </h3>
+            {!joinable &&
+              (estResponsable ? (
+                <span className="mc-badge mc-badge--responsable">
+                  Responsable
+                </span>
+              ) : roleMembre === "BUREAU" ? (
+                <span className="mc-badge mc-badge--bureau">Bureau</span>
+              ) : (
+                <span className="mc-badge mc-badge--membre">
+                  {item.type === "EVENEMENT" ? "Inscrit" : "Membre"}
+                </span>
+              ))}
+          </div>
+        </div>
+
+        {item.description && (
+          <p className="mc-card-desc">{item.description}</p>
+        )}
+
+        {(dates || item.lieu) && (
+          <p className="mc-meta">
+            {dates}
+            {dates && item.lieu ? " · " : ""}
+            {item.lieu}
+          </p>
+        )}
+
+        <div className="mc-card-actions">
+          {joinable ? (
+            <button
+              type="button"
+              onClick={() => rejoindre(item)}
+              disabled={actionEnCours !== null}
+              className="mc-btn mc-btn--primary"
+            >
+              {actionEnCours === item.id
+                ? "Envoi…"
+                : item.type === "CLUB"
+                  ? "Rejoindre"
+                  : "S'inscrire"}
+            </button>
+          ) : (
+            <>
+              {item.type === "CLUB" && accesBureau && (
+                <>
+                  <Link
+                    to={`/club/bureau/${item.id}`}
+                    className="mc-btn mc-btn--bureau"
+                  >
+                    Espace Bureau
+                  </Link>
+                  <Link
+                    to={`/club/${item.id}/activites`}
+                    className="mc-btn mc-btn--ghost"
+                  >
+                    Agenda
+                  </Link>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => quitter(item)}
+                disabled={actionEnCours !== null}
+                className="mc-btn mc-btn--danger"
+              >
+                {item.type === "CLUB" ? "Quitter" : "Se désinscrire"}
+              </button>
+            </>
+          )}
+        </div>
+      </article>
+    );
+  };
+
   return (
     <div className="mc-page">
-      {/* ---------- Header ---------- */}
       <header className="mc-header">
-        <h1 className="mc-title">Mes clubs</h1>
+        <h1 className="mc-title">Mes clubs &amp; événements</h1>
         <p className="mc-subtitle">
-          Gérez vos adhésions et découvrez les clubs disponibles.
+          Rejoignez un club, inscrivez-vous aux événements et gérez vos
+          participations.
         </p>
       </header>
 
-      {/* ---------- Alertes ---------- */}
       {erreur && (
         <div className="mc-alert mc-alert--error" role="alert">
           {erreur}
@@ -129,139 +266,98 @@ export default function MesClubs({ user }: { user: User }) {
         </div>
       )}
 
-      {/* ---------- SECTION 1 : Mes clubs ---------- */}
       <section className="mc-section">
         <h2 className="mc-section-title">
           Mes clubs
-          {!chargement && myClubs.length > 0 && (
-            <span className="mc-section-count">{myClubs.length}</span>
+          {!chargement && mesClubs.length > 0 && (
+            <span className="mc-section-count">{mesClubs.length}</span>
           )}
         </h2>
-
         {chargement ? (
           <div className="mc-loading">
             <span className="mc-spinner" aria-hidden="true" />
             Chargement de vos clubs…
           </div>
-        ) : myClubs.length === 0 ? (
+        ) : mesClubs.length === 0 ? (
           <div className="mc-empty">
             Vous ne faites partie d'aucun club pour le moment.
           </div>
         ) : (
           <div className="mc-grid">
-            {myClubs.map((club, index) => {
-              const estResponsable = club.responsableId === user.id;
-              const roleMembre = club.membres[0]?.role || "MEMBRE";
-              const accesBureau = estResponsable || roleMembre === "BUREAU";
-
-              return (
-                <article
-                  key={club.id}
-                  className="mc-card"
-                  style={{ animationDelay: `${index * 0.04}s` }}
-                >
-                  <div className="mc-card-head">
-                    <div className="mc-avatar" aria-hidden="true">
-                      {getInitiales(club.nom)}
-                    </div>
-                    <div className="mc-card-head-text">
-                      <h3 className="mc-card-name" title={club.nom}>
-                        {club.nom}
-                      </h3>
-                      {estResponsable ? (
-                        <span className="mc-badge mc-badge--responsable">
-                          Responsable
-                        </span>
-                      ) : roleMembre === "BUREAU" ? (
-                        <span className="mc-badge mc-badge--bureau">Bureau</span>
-                      ) : (
-                        <span className="mc-badge mc-badge--membre">Membre</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {club.description && (
-                    <p className="mc-card-desc">{club.description}</p>
-                  )}
-
-                  <div className="mc-card-actions">
-                    {accesBureau && (
-                      <Link
-                        to={`/club/bureau/${club.id}`}
-                        className="mc-btn mc-btn--bureau"
-                      >
-                        Espace Bureau
-                      </Link>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => quitterClub(club)}
-                      disabled={actionEnCours !== null}
-                      className="mc-btn mc-btn--danger"
-                    >
-                      Quitter
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
+            {mesClubs.map((club, index) => renderCarte(club, false, index))}
           </div>
         )}
       </section>
 
-      {/* ---------- SECTION 2 : Clubs à rejoindre ---------- */}
+      <section className="mc-section">
+        <h2 className="mc-section-title">
+          Mes événements
+          {!chargement && mesEvenements.length > 0 && (
+            <span className="mc-section-count">{mesEvenements.length}</span>
+          )}
+        </h2>
+        {chargement ? (
+          <div className="mc-loading">
+            <span className="mc-spinner" aria-hidden="true" />
+            Chargement de vos événements…
+          </div>
+        ) : mesEvenements.length === 0 ? (
+          <div className="mc-empty">
+            Vous n'êtes inscrit à aucun événement pour le moment.
+          </div>
+        ) : (
+          <div className="mc-grid">
+            {mesEvenements.map((event, index) =>
+              renderCarte(event, false, index),
+            )}
+          </div>
+        )}
+      </section>
+
       <section className="mc-section">
         <h2 className="mc-section-title">
           Clubs à rejoindre
-          {!chargement && availableClubs.length > 0 && (
-            <span className="mc-section-count">{availableClubs.length}</span>
+          {!chargement && clubsDispo.length > 0 && (
+            <span className="mc-section-count">{clubsDispo.length}</span>
           )}
         </h2>
-
         {chargement ? (
           <div className="mc-loading">
             <span className="mc-spinner" aria-hidden="true" />
             Recherche des clubs disponibles…
           </div>
-        ) : availableClubs.length === 0 ? (
+        ) : clubsDispo.length === 0 ? (
           <div className="mc-empty">
             Aucun autre club n'est disponible pour le moment.
           </div>
         ) : (
           <div className="mc-grid">
-            {availableClubs.map((club, index) => (
-              <article
-                key={club.id}
-                className="mc-card mc-card--joinable"
-                style={{ animationDelay: `${index * 0.04}s` }}
-              >
-                <div className="mc-card-head">
-                  <div className="mc-avatar" aria-hidden="true">
-                    {getInitiales(club.nom)}
-                  </div>
-                  <div className="mc-card-head-text">
-                    <h3 className="mc-card-name" title={club.nom}>
-                      {club.nom}
-                    </h3>
-                  </div>
-                </div>
+            {clubsDispo.map((club, index) => renderCarte(club, true, index))}
+          </div>
+        )}
+      </section>
 
-                {club.description && (
-                  <p className="mc-card-desc">{club.description}</p>
-                )}
-
-                <div className="mc-card-actions">
-                  <button
-                    type="button"
-                    onClick={() => rejoindre(club.id)}
-                    disabled={actionEnCours !== null}
-                    className="mc-btn mc-btn--primary"
-                  >
-                    {actionEnCours === club.id ? "Adhésion…" : "Rejoindre"}
-                  </button>
-                </div>
-              </article>
-            ))}
+      <section className="mc-section">
+        <h2 className="mc-section-title">
+          Événements à rejoindre
+          {!chargement && evenementsDispo.length > 0 && (
+            <span className="mc-section-count">{evenementsDispo.length}</span>
+          )}
+        </h2>
+        {chargement ? (
+          <div className="mc-loading">
+            <span className="mc-spinner" aria-hidden="true" />
+            Recherche des événements disponibles…
+          </div>
+        ) : evenementsDispo.length === 0 ? (
+          <div className="mc-empty">
+            Aucun événement ouvert aux inscriptions pour le moment.
+          </div>
+        ) : (
+          <div className="mc-grid">
+            {evenementsDispo.map((event, index) =>
+              renderCarte(event, true, index),
+            )}
           </div>
         )}
       </section>

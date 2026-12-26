@@ -194,6 +194,12 @@
 }
 
 /* ---------- Footer de carte (actions) ---------- */
+.mc-meta {
+  margin: 8px 0 0;
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
 .mc-card-actions {
   display: flex;
   align-items: center;
