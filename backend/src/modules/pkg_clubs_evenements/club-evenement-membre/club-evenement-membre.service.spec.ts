@@ -26,6 +26,7 @@ const club = {
   nom: 'Robotique',
   type: 'CLUB',
   statut: 'VALIDE',
+  dateFin: null,
   etablissementId: ETAB,
   responsableId: 'prof-1',
 };
@@ -122,6 +123,45 @@ describe('ClubEvenementMembreService', () => {
     await expect(
       service.create({ clubEvenementId: 'club-1', utilisateurId: 'eleve-2' }, directeur),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('refuse l’adhésion à un club ou événement non validé', async () => {
+    prisma.clubEvenement.findFirst.mockResolvedValue({
+      ...club,
+      statut: 'EN_PREPARATION',
+    });
+    await expect(
+      service.create({ clubEvenementId: 'club-1', utilisateurId: 'eleve-1' }, eleve),
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.clubEvenementMembre.create).not.toHaveBeenCalled();
+  });
+
+  it('refuse l’inscription à un événement terminé', async () => {
+    prisma.clubEvenement.findFirst.mockResolvedValue({
+      ...club,
+      type: 'EVENEMENT',
+      dateFin: new Date('2020-01-01T00:00:00.000Z'),
+    });
+    await expect(
+      service.create({ clubEvenementId: 'club-1', utilisateurId: 'eleve-1' }, eleve),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('permet à un élève de s’inscrire à un événement validé', async () => {
+    prisma.clubEvenement.findFirst.mockResolvedValue({
+      ...club,
+      type: 'EVENEMENT',
+      dateFin: new Date('2099-01-01T00:00:00.000Z'),
+    });
+    await service.create(
+      { clubEvenementId: 'club-1', utilisateurId: 'eleve-1' },
+      eleve,
+    );
+    expect(prisma.clubEvenementMembre.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ role: 'MEMBRE' }),
+      }),
+    );
   });
 
   it('rejette une double adhésion', async () => {

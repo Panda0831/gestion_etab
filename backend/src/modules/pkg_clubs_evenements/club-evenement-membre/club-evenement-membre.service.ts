@@ -5,7 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { RoleMembre, RoleUtilisateur } from '@prisma/client';
+import {
+  RoleMembre,
+  RoleUtilisateur,
+  StatutEvenement,
+  TypeActivite,
+} from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { CreateClubEvenementMembreDto } from './dto/create-club-evenement-membre.dto';
@@ -61,10 +66,29 @@ export class ClubEvenementMembreService {
   async create(dto: CreateClubEvenementMembreDto, user: JwtPayload) {
     const club = await this.prisma.clubEvenement.findFirst({
       where: { id: dto.clubEvenementId, etablissementId: user.etablissementId },
-      select: { id: true, nom: true, statut: true, responsableId: true },
+      select: {
+        id: true,
+        nom: true,
+        type: true,
+        statut: true,
+        dateFin: true,
+        responsableId: true,
+      },
     });
     if (!club) {
       throw new NotFoundException('Club ou événement introuvable');
+    }
+    if (club.statut !== StatutEvenement.VALIDE) {
+      throw new BadRequestException(
+        'Seuls les clubs et événements validés acceptent des adhésions',
+      );
+    }
+    if (
+      club.type === TypeActivite.EVENEMENT &&
+      club.dateFin &&
+      club.dateFin < new Date()
+    ) {
+      throw new BadRequestException('Cet événement est déjà terminé');
     }
 
     const cible = await this.prisma.utilisateur.findFirst({
