@@ -1,0 +1,45 @@
+.ge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ge-role-input {
+  width: 130px;
+  flex-shrink: 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+  font-size: 0.78rem;
+  box-sizing: border-box;
+}
+
+.ge-meta {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.dir-layout .ge-role-input {
+  background: rgba(4, 36, 28, 0.7);
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.2));
+  color: var(--text, #e7eef5);
+}
+
+.dir-layout .ge-role-input:focus {
+  outline: none;
+  border-color: var(--accent, #34d399);
+}
+
+.dir-layout .ge-meta {
+  color: var(--text-3, #9fb3ad);
+}
+
+@media (max-width: 760px) {
+  .ge-grid {
+    grid-template-columns: 1fr;
+  }
+}

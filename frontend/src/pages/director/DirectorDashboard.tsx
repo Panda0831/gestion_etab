@@ -10,6 +10,7 @@ import Reporting from "./Reporting";
 import Annonces from "../communication/Annonces";
 import Messagerie from "../messagerie/Messagerie";
 import GestionClubs from "../clubs/GestionClubs";
+import GestionEvenements from "../clubs/GestionEvenements";
 import {
   DashboardIcon,
   SchoolIcon,
@@ -659,6 +660,14 @@ export default function DirectorDashboard({
             >
               <UsersIcon size={18} className="dir-nav-icon" />
               <span>Clubs &amp; membres</span>
+            </button>
+
+            <button
+              className={`dir-nav-item ${activeMenu === "evenements" ? "active" : ""}`}
+              onClick={() => handleMenuClick("evenements")}
+            >
+              <DashboardIcon size={18} className="dir-nav-icon" />
+              <span>Événements</span>
             </button>
 
             <button
@@ -1932,6 +1941,17 @@ export default function DirectorDashboard({
                   exit={{ opacity: 0 }}
                 >
                   <GestionClubs />
+                </motion.div>
+              )}
+
+              {activeMenu === "evenements" && (
+                <motion.div
+                  key="evenements"
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <GestionEvenements user={user} />
                 </motion.div>
               )}
             </AnimatePresence>
