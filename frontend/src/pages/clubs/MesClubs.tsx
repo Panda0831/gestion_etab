@@ -69,7 +69,6 @@ export default function MesClubs({ user }: { user: User }) {
         clubEvenementId: clubId,
         utilisateurId: user.id,
         role: "MEMBRE",
-        dateAdhesion: new Date().toISOString(),
       });
       setSucces("Vous avez rejoint le club !");
       await chargerDonnees();

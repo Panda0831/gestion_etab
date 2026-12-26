@@ -1,0 +1,471 @@
+.gc-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  color: #1e293b;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+.gc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.gc-eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #2563eb;
+}
+
+.gc-title {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.gc-subtitle {
+  margin: 5px 0 0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.gc-alert {
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  border: 1px solid transparent;
+}
+
+.gc-alert--success {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.gc-alert--error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.gc-card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.gc-card-title {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gc-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 0.72rem;
+}
+
+.gc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gc-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1.2fr 0.7fr;
+  gap: 12px;
+}
+
+.gc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gc-field span,
+.gc-members-head > span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+}
+
+.gc-field input,
+.gc-field textarea,
+.gc-field select,
+.gc-search,
+.gc-user-item select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 11px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.gc-field textarea {
+  resize: vertical;
+  min-height: 70px;
+}
+
+.gc-field input:focus,
+.gc-field textarea:focus,
+.gc-field select:focus,
+.gc-search:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.gc-members-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.gc-members-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.gc-search {
+  max-width: 260px;
+}
+
+.gc-users {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 210px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gc-user-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+}
+
+.gc-user-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  font-size: 0.84rem;
+}
+
+.gc-user-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gc-user-role {
+  font-size: 0.68rem;
+  color: #64748b;
+  background: #f1f5f9;
+  border-radius: 999px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+.gc-user-item select {
+  width: 120px;
+  flex-shrink: 0;
+  padding: 5px 8px;
+  font-size: 0.78rem;
+}
+
+.gc-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.gc-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.gc-btn {
+  padding: 9px 16px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gc-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.gc-btn--primary {
+  background: #2563eb;
+  color: #fff;
+}
+
+.gc-btn--primary:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.gc-clubs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gc-club {
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.gc-club-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gc-club-name {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.gc-club-meta {
+  margin: 3px 0 0;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.gc-club-desc {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.gc-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.gc-badge--valide {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.gc-badge--en_préparation,
+.gc-badge--en_preparation {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.gc-badge--annule {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.gc-club-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.gc-member {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  font-size: 0.78rem;
+}
+
+.gc-role {
+  border: none;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gc-role:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.gc-role--bureau {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.gc-role--membre {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+/* =========================================================
+   Thème sombre de l'espace Directeur (.dir-layout)
+   ========================================================= */
+
+.dir-layout .gc-eyebrow {
+  color: var(--accent, #34d399);
+}
+
+.dir-layout .gc-title,
+.dir-layout .gc-card-title,
+.dir-layout .gc-club-name,
+.dir-layout .gc-user-name {
+  color: var(--text, #e7eef5);
+}
+
+.dir-layout .gc-subtitle,
+.dir-layout .gc-field span,
+.dir-layout .gc-members-head > span,
+.dir-layout .gc-hint,
+.dir-layout .gc-club-meta,
+.dir-layout .gc-user-role {
+  color: var(--text-3, #9fb3ad);
+}
+
+.dir-layout .gc-card,
+.dir-layout .gc-club {
+  background: var(--glass, rgba(255, 255, 255, 0.04));
+  border-color: var(--border, rgba(255, 255, 255, 0.12));
+}
+
+.dir-layout .gc-members-block,
+.dir-layout .gc-user-item,
+.dir-layout .gc-member {
+  background: rgba(4, 36, 28, 0.65);
+  border-color: var(--border, rgba(255, 255, 255, 0.12));
+}
+
+.dir-layout .gc-field input,
+.dir-layout .gc-field textarea,
+.dir-layout .gc-field select,
+.dir-layout .gc-search,
+.dir-layout .gc-user-item select {
+  background: rgba(4, 36, 28, 0.7);
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.2));
+  color: var(--text, #e7eef5);
+}
+
+.dir-layout .gc-field select option,
+.dir-layout .gc-user-item select option {
+  background: #04241c;
+  color: #e7eef5;
+}
+
+.dir-layout .gc-field input:focus,
+.dir-layout .gc-field textarea:focus,
+.dir-layout .gc-field select:focus,
+.dir-layout .gc-search:focus {
+  border-color: var(--accent, #34d399);
+  box-shadow: none;
+}
+
+.dir-layout .gc-btn--primary {
+  background: var(--accent, #34d399);
+  color: var(--accent-ink, #04241c);
+}
+
+.dir-layout .gc-btn--primary:hover:not(:disabled) {
+  background: var(--accent-2, #6ee7b7);
+}
+
+.dir-layout .gc-count,
+.dir-layout .gc-role--bureau {
+  background: var(--accent-soft, rgba(52, 211, 153, 0.15));
+  color: var(--accent, #34d399);
+}
+
+.dir-layout .gc-role--membre {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-2, #cbd5d1);
+}
+
+.dir-layout .gc-alert--success {
+  background: rgba(52, 211, 153, 0.12);
+  color: var(--accent, #34d399);
+  border-color: var(--accent-line, rgba(52, 211, 153, 0.35));
+}
+
+.dir-layout .gc-alert--error {
+  background: rgba(248, 113, 113, 0.12);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.dir-layout .gc-club-desc {
+  color: var(--text-2, #cbd5d1);
+}
+
+@media (max-width: 760px) {
+  .gc-row {
+    grid-template-columns: 1fr;
+  }
+}

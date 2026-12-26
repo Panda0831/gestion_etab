@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { get, patch, post } from "../../services/api";
+import { get, patch } from "../../services/api";
 import "./DemandesClubs.css";
 
 type Demandeur = {
@@ -40,17 +40,7 @@ export default function DemandesClubs() {
     setError(null);
     setActionId(id);
     try {
-      if (statut === "VALIDE") {
-        const demande = demandes.find((d) => d.id === id);
-
-        await post("/club-evenement-membre", {
-          clubEvenementId: id,
-          utilisateurId: demande?.responsable?.id,
-          role: "BUREAU",
-          dateAdhesion: new Date().toISOString(),
-        });
-      }
-
+      // Le responsable est déjà inscrit en BUREAU lors de la création du club.
       await patch(`/club-evenement/${id}/statut`, { statut });
       setDemandes((d) => d.filter((x) => x.id !== id));
     } catch {
