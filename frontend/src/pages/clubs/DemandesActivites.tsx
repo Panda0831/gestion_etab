@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { get, post } from "../../services/api";
+import { del, get, patch, post } from "../../services/api";
 import "./DemandesActivites.css";
 
 type Activite = {
@@ -17,39 +17,107 @@ export default function DemandesActivites() {
   const { id } = useParams<{ id: string }>(); // id du club
   const [activites, setActivites] = useState<Activite[]>([]);
   const [formOuvert, setFormOuvert] = useState(false);
+  const [editionId, setEditionId] = useState<string | null>(null);
   const [form, setForm] = useState(FORM_VIDE);
   const [envoi, setEnvoi] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [succes, setSucces] = useState<string | null>(null);
+
+  const charger = useCallback(async () => {
+    setError(null);
+    try {
+      const liste = await get<Activite[]>(`/activite?clubEvenementId=${id}`);
+      setActivites(
+        [...liste].sort(
+          (a, b) =>
+            new Date(a.dateActivite).getTime() -
+            new Date(b.dateActivite).getTime(),
+        ),
+      );
+    } catch (err) {
+      setError((err as Error).message || "Impossible de charger les activités.");
+    }
+  }, [id]);
 
   useEffect(() => {
-    get<Activite[]>(`/activite?clubEvenementId=${id}`)
-      .then(setActivites)
-      .catch(() => setError("Impossible de charger les activités."));
-  }, [id]);
+    charger();
+  }, [charger]);
+
+  const agenda = useMemo(() => activites, [activites]);
 
   const changer = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
 
-  const creer = async (e: React.FormEvent) => {
+  const ouvrirCreation = () => {
+    setEditionId(null);
+    setForm(FORM_VIDE);
+    setError(null);
+    setSucces(null);
+    setFormOuvert((o) => !o);
+  };
+
+  const ouvrirEdition = (activite: Activite) => {
+    const date = new Date(activite.dateActivite);
+    const locale = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
+    setEditionId(activite.id);
+    setForm({
+      titre: activite.titre,
+      description: activite.description ?? "",
+      dateActivite: locale,
+      lieu: activite.lieu ?? "",
+    });
+    setError(null);
+    setSucces(null);
+    setFormOuvert(true);
+  };
+
+  const soumettre = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSucces(null);
     setEnvoi(true);
     try {
-      const nouvelle = await post<unknown, Activite>("/activite", {
-        clubEvenementId: id,
+      const payload = {
         titre: form.titre.trim(),
         description: form.description.trim() || undefined,
         dateActivite: new Date(form.dateActivite).toISOString(),
         lieu: form.lieu.trim() || undefined,
-      });
-      setActivites((a) => [...a, nouvelle]);
+      };
+      if (editionId) {
+        await patch(`/activite/${editionId}`, payload);
+        setSucces("Activité mise à jour.");
+      } else {
+        await post("/activite", { ...payload, clubEvenementId: id });
+        setSucces("Activité programmée.");
+      }
       setForm(FORM_VIDE);
+      setEditionId(null);
       setFormOuvert(false);
-    } catch {
-      setError("Impossible de créer l'activité.");
+      await charger();
+    } catch (err) {
+      setError((err as Error).message || "Impossible d'enregistrer l'activité.");
     } finally {
       setEnvoi(false);
+    }
+  };
+
+  const supprimer = async (activite: Activite) => {
+    if (!window.confirm(`Supprimer l'activité « ${activite.titre} » ?`)) return;
+    setBusyId(activite.id);
+    setError(null);
+    setSucces(null);
+    try {
+      await del(`/activite/${activite.id}`);
+      setSucces("Activité supprimée.");
+      await charger();
+    } catch (err) {
+      setError((err as Error).message || "Impossible de supprimer l'activité.");
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -63,34 +131,40 @@ export default function DemandesActivites() {
       {/* ---------- En-tête ---------- */}
       <header className="da-header">
         <div>
-          <h1 className="da-title">Activités du club</h1>
+          <h1 className="da-title">Agenda du club</h1>
           <p className="da-subtitle">
-            {activites.length > 0
-              ? `${activites.length} activité${activites.length > 1 ? "s" : ""} programmée${activites.length > 1 ? "s" : ""}`
+            {agenda.length > 0
+              ? `${agenda.length} activité${agenda.length > 1 ? "s" : ""} programmée${agenda.length > 1 ? "s" : ""}`
               : "Aucune activité programmée"}
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => setFormOuvert((o) => !o)}
+          onClick={ouvrirCreation}
           className="da-btn da-btn--primary"
         >
-          {formOuvert ? "Annuler" : "+ Créer une activité"}
+          {formOuvert && !editionId ? "Annuler" : "+ Créer une activité"}
         </button>
       </header>
 
-      {/* ---------- Alerte erreur ---------- */}
       {error && (
         <div className="da-alert da-alert--error" role="alert">
           {error}
         </div>
       )}
+      {succes && (
+        <div className="da-alert da-alert--success" role="status">
+          {succes}
+        </div>
+      )}
 
-      {/* ---------- Formulaire ---------- */}
+      {/* ---------- Formulaire création / édition ---------- */}
       {formOuvert && (
-        <form onSubmit={creer} className="da-form">
-          <h2 className="da-form-title">Nouvelle activité</h2>
+        <form onSubmit={soumettre} className="da-form">
+          <h2 className="da-form-title">
+            {editionId ? "Modifier l'activité" : "Nouvelle activité"}
+          </h2>
 
           <div className="da-field">
             <label className="da-label" htmlFor="da-titre">
@@ -155,30 +229,64 @@ export default function DemandesActivites() {
 
           <div className="da-form-actions">
             <button
+              type="button"
+              onClick={() => {
+                setFormOuvert(false);
+                setEditionId(null);
+              }}
+              className="da-btn da-btn--ghost"
+            >
+              Annuler
+            </button>
+            <button
               type="submit"
               disabled={envoi}
               className="da-btn da-btn--success"
             >
-              {envoi ? "Création…" : "Créer l'activité"}
+              {envoi
+                ? "Enregistrement…"
+                : editionId
+                  ? "Enregistrer"
+                  : "Créer l'activité"}
             </button>
           </div>
         </form>
       )}
 
-      {/* ---------- Liste des activités ---------- */}
-      {activites.length === 0 ? (
+      {/* ---------- Agenda chronologique ---------- */}
+      {agenda.length === 0 ? (
         <div className="da-empty">
           Aucune activité pour ce club. Créez-en une pour commencer.
         </div>
       ) : (
         <ul className="da-list">
-          {activites.map((a, index) => (
+          {agenda.map((a, index) => (
             <li
               key={a.id}
               className="da-card"
               style={{ animationDelay: `${index * 0.04}s` }}
             >
-              <h3 className="da-card-title">{a.titre}</h3>
+              <div className="da-card-head">
+                <h3 className="da-card-title">{a.titre}</h3>
+                <div className="da-card-actions">
+                  <button
+                    type="button"
+                    className="da-btn da-btn--ghost da-btn--sm"
+                    disabled={busyId !== null}
+                    onClick={() => ouvrirEdition(a)}
+                  >
+                    Modifier
+                  </button>
+                  <button
+                    type="button"
+                    className="da-btn da-btn--danger da-btn--sm"
+                    disabled={busyId !== null}
+                    onClick={() => supprimer(a)}
+                  >
+                    Supprimer
+                  </button>
+                </div>
+              </div>
 
               {a.description && (
                 <p className="da-card-desc">{a.description}</p>

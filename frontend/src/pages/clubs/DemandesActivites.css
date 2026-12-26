@@ -278,6 +278,52 @@
   border-radius: 12px;
 }
 
+/* ---------- Succès & actions agenda ---------- */
+.da-alert--success {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.da-btn--ghost {
+  background: #ffffff;
+  color: #334155;
+  border-color: #e2e8f0;
+}
+
+.da-btn--ghost:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.da-btn--danger {
+  background: #ffffff;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.da-btn--danger:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+.da-btn--sm {
+  padding: 6px 10px;
+  font-size: 0.74rem;
+}
+
+.da-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.da-card-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 /* ---------- Animations ---------- */
 @keyframes da-fade-slide {
   from {
