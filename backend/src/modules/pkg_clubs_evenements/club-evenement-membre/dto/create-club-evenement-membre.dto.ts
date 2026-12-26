@@ -1,20 +1,14 @@
-import { IsNotEmpty, IsOptional, IsString, IsEnum, IsDateString } from 'class-validator';
+import { IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { RoleMembre } from '@prisma/client';
 
 export class CreateClubEvenementMembreDto {
-  @IsString()
-  @IsNotEmpty()
+  @IsUUID()
   clubEvenementId: string;
 
-  @IsString()
-  @IsNotEmpty()
+  @IsUUID()
   utilisateurId: string;
 
   @IsEnum(RoleMembre)
   @IsOptional()
   role?: RoleMembre;
-
-  @IsDateString()
-  @IsOptional()
-  dateAdhesion?: string;
 }

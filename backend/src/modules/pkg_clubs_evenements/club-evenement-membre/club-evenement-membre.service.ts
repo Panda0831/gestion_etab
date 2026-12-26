@@ -1,34 +1,124 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { RoleMembre, RoleUtilisateur } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { CreateClubEvenementMembreDto } from './dto/create-club-evenement-membre.dto';
 import { UpdateClubEvenementMembreDto } from './dto/update-club-evenement-membre.dto';
+
+const include = {
+  clubEvenement: {
+    select: {
+      id: true,
+      nom: true,
+      type: true,
+      statut: true,
+      etablissementId: true,
+      responsableId: true,
+    },
+  },
+  utilisateur: {
+    select: { id: true, nom: true, prenom: true, email: true },
+  },
+};
+
+type ClubRef = { id: string; responsableId: string | null };
 
 @Injectable()
 export class ClubEvenementMembreService {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(dto: CreateClubEvenementMembreDto) {
+  private estAdministrateur(user: JwtPayload) {
+    return (
+      user.role === RoleUtilisateur.DIRECTEUR ||
+      user.role === RoleUtilisateur.SECRETAIRE
+    );
+  }
+
+  private async peutGerer(club: ClubRef, user: JwtPayload) {
+    if (this.estAdministrateur(user) || club.responsableId === user.sub) {
+      return;
+    }
+    const bureau = await this.prisma.clubEvenementMembre.findFirst({
+      where: {
+        clubEvenementId: club.id,
+        utilisateurId: user.sub,
+        role: RoleMembre.BUREAU,
+      },
+    });
+    if (!bureau) {
+      throw new ForbiddenException(
+        'Seuls le responsable, le bureau ou la direction peuvent gérer les membres',
+      );
+    }
+  }
+
+  async create(dto: CreateClubEvenementMembreDto, user: JwtPayload) {
+    const club = await this.prisma.clubEvenement.findFirst({
+      where: { id: dto.clubEvenementId, etablissementId: user.etablissementId },
+      select: { id: true, nom: true, statut: true, responsableId: true },
+    });
+    if (!club) {
+      throw new NotFoundException('Club ou événement introuvable');
+    }
+
+    const cible = await this.prisma.utilisateur.findFirst({
+      where: { id: dto.utilisateurId, etablissementId: user.etablissementId },
+      select: { id: true },
+    });
+    if (!cible) {
+      throw new BadRequestException(
+        'Le membre doit appartenir à l’établissement',
+      );
+    }
+
+    const soiMeme = dto.utilisateurId === user.sub;
+    let role = dto.role ?? RoleMembre.MEMBRE;
+    if (soiMeme) {
+      if (club.responsableId === user.sub) {
+        throw new BadRequestException(
+          'Le responsable est déjà membre du bureau',
+        );
+      }
+      role = RoleMembre.MEMBRE; // Interdit l'auto-promotion
+    } else {
+      await this.peutGerer(club, user);
+    }
+
+    const dejaMembre = await this.prisma.clubEvenementMembre.findUnique({
+      where: {
+        clubEvenementId_utilisateurId: {
+          clubEvenementId: club.id,
+          utilisateurId: dto.utilisateurId,
+        },
+      },
+    });
+    if (dejaMembre) {
+      throw new ConflictException('Cet utilisateur est déjà membre');
+    }
+
     return this.prisma.clubEvenementMembre.create({
-      data: { ...dto },
+      data: { clubEvenementId: club.id, utilisateurId: dto.utilisateurId, role },
+      include,
     });
   }
 
-  findAll() {
+  findAll(user: JwtPayload) {
     return this.prisma.clubEvenementMembre.findMany({
-      include: {
-        clubEvenement: true,
-        utilisateur: true,
-      },
+      where: { clubEvenement: { etablissementId: user.etablissementId } },
+      include,
     });
   }
 
-  async findOne(id: string) {
-    const item = await this.prisma.clubEvenementMembre.findUnique({
-      where: { id },
-      include: {
-        clubEvenement: true,
-        utilisateur: true,
-      },
+  async findOne(id: string, user: JwtPayload) {
+    const item = await this.prisma.clubEvenementMembre.findFirst({
+      where: { id, clubEvenement: { etablissementId: user.etablissementId } },
+      include,
     });
     if (!item) {
       throw new NotFoundException(
@@ -40,17 +130,42 @@ export class ClubEvenementMembreService {
 
   async update(
     id: string,
-    updateClubEvenementMembreDto: UpdateClubEvenementMembreDto,
+    dto: UpdateClubEvenementMembreDto,
+    user: JwtPayload,
   ) {
-    await this.findOne(id);
+    const existant = await this.findOne(id, user);
+    await this.peutGerer(existant.clubEvenement, user);
+
+    if (
+      existant.utilisateurId === existant.clubEvenement.responsableId &&
+      dto.role !== RoleMembre.BUREAU
+    ) {
+      throw new BadRequestException(
+        'Le responsable doit conserver le rôle BUREAU',
+      );
+    }
+
     return this.prisma.clubEvenementMembre.update({
       where: { id },
-      data: updateClubEvenementMembreDto as any,
+      data: { role: dto.role },
+      include,
     });
   }
 
-  async remove(id: string) {
-    await this.findOne(id);
+  async remove(id: string, user: JwtPayload) {
+    const existant = await this.findOne(id, user);
+    const soiMeme = existant.utilisateurId === user.sub;
+    if (
+      soiMeme &&
+      existant.utilisateurId === existant.clubEvenement.responsableId
+    ) {
+      throw new BadRequestException(
+        'Le responsable ne peut pas quitter le club',
+      );
+    }
+    if (!soiMeme) {
+      await this.peutGerer(existant.clubEvenement, user);
+    }
     return this.prisma.clubEvenementMembre.delete({ where: { id } });
   }
 }

@@ -1,5 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { RoleMembre, RoleUtilisateur, TypeActivite } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { CreateClubEvenementDto } from './dto/create-club-evenement.dto';
 import { UpdateClubEvenementDto } from './dto/update-club-evenement.dto';
 
@@ -7,7 +14,7 @@ import { UpdateClubEvenementDto } from './dto/update-club-evenement.dto';
 const userSafe = { select: { id: true, nom: true, prenom: true } };
 
 const include = {
-  etablissement: true,
+  etablissement: { select: { id: true, nom: true } },
   responsable: userSafe,
   activites: true,
   membres: { include: { utilisateur: userSafe } },
@@ -18,19 +25,85 @@ const include = {
 export class ClubEvenementService {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(dto: CreateClubEvenementDto, etablissementId: string) {
-    return this.prisma.clubEvenement.create({
-      data: { ...dto, type: 'CLUB', etablissementId },
+  private estAdministrateur(user: JwtPayload) {
+    return (
+      user.role === RoleUtilisateur.DIRECTEUR ||
+      user.role === RoleUtilisateur.SECRETAIRE
+    );
+  }
+
+  /** Crée un club avec son responsable (toujours BUREAU) et ses membres initiaux. */
+  async create(dto: CreateClubEvenementDto, user: JwtPayload) {
+    const admin = this.estAdministrateur(user);
+    if (!admin) {
+      if (dto.responsableId !== user.sub) {
+        throw new ForbiddenException(
+          'Seuls la direction et le secrétariat peuvent désigner un autre responsable',
+        );
+      }
+      if (dto.membres?.length) {
+        throw new ForbiddenException(
+          'Seuls la direction et le secrétariat peuvent ajouter des membres à la création',
+        );
+      }
+      if (dto.statut && dto.statut !== 'EN_PREPARATION') {
+        throw new ForbiddenException(
+          'La validation d’un club est réservée à la direction et au secrétariat',
+        );
+      }
+    }
+
+    const rolesParUtilisateur = new Map<string, RoleMembre>();
+    for (const membre of dto.membres ?? []) {
+      rolesParUtilisateur.set(membre.utilisateurId, membre.role);
+    }
+    rolesParUtilisateur.set(dto.responsableId, RoleMembre.BUREAU);
+
+    const identifiants = [...rolesParUtilisateur.keys()];
+    const existants = await this.prisma.utilisateur.count({
+      where: {
+        id: { in: identifiants },
+        etablissementId: user.etablissementId,
+      },
+    });
+    if (existants !== identifiants.length) {
+      throw new BadRequestException(
+        'Le responsable et les membres doivent appartenir à l’établissement',
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const club = await tx.clubEvenement.create({
+        data: {
+          etablissementId: user.etablissementId,
+          nom: dto.nom.trim(),
+          description: dto.description?.trim() || null,
+          type: TypeActivite.CLUB,
+          statut: dto.statut ?? 'EN_PREPARATION',
+          responsableId: dto.responsableId,
+        },
+      });
+      await tx.clubEvenementMembre.createMany({
+        data: identifiants.map((utilisateurId) => ({
+          clubEvenementId: club.id,
+          utilisateurId,
+          role: rolesParUtilisateur.get(utilisateurId)!,
+        })),
+      });
+      return tx.clubEvenement.findUniqueOrThrow({
+        where: { id: club.id },
+        include,
+      });
     });
   }
 
-  findAll(etablissementId: string, type?: 'CLUB' | 'EVENEMENT') {
+  findAll(user: JwtPayload, type?: 'CLUB' | 'EVENEMENT') {
     return this.prisma.clubEvenement.findMany({
       where: {
-        etablissementId, // Filtre obligatoire par établissement
-        ...(type && { type }), // Filtre par type seulement s'il est fourni (ex: 'CLUB')
+        etablissementId: user.etablissementId,
+        ...(type && { type }),
       },
-      include, 
+      include,
     });
   }
 
@@ -47,7 +120,16 @@ export class ClubEvenementService {
 
   async update(id: string, etablissementId: string, dto: UpdateClubEvenementDto) {
     await this.findOne(id, etablissementId);
-    return this.prisma.clubEvenement.update({ where: { id }, data: dto });
+    return this.prisma.clubEvenement.update({
+      where: { id },
+      data: {
+        ...dto,
+        ...(dto.nom !== undefined ? { nom: dto.nom.trim() } : {}),
+        ...(dto.description !== undefined
+          ? { description: dto.description?.trim() || null }
+          : {}),
+      },
+    });
   }
 
   async remove(id: string, etablissementId: string) {
@@ -68,39 +150,35 @@ export class ClubEvenementService {
     });
   }
 
-  async changerStatut(id: string, etablissementId: string, statut: 'VALIDE' | 'ANNULE') {
+  async changerStatut(
+    id: string,
+    etablissementId: string,
+    statut: 'VALIDE' | 'ANNULE',
+  ) {
     await this.findOne(id, etablissementId);
     return this.prisma.clubEvenement.update({ where: { id }, data: { statut } });
   }
 
-  async findByUtilisateur(utilisateurId: string, type: 'CLUB' | 'EVENEMENT') {
+  async findByUtilisateur(
+    utilisateurId: string,
+    type: 'CLUB' | 'EVENEMENT',
+    user: JwtPayload,
+  ) {
+    if (!this.estAdministrateur(user) && utilisateurId !== user.sub) {
+      throw new ForbiddenException(
+        'Vous ne pouvez consulter que vos propres clubs',
+      );
+    }
     return this.prisma.clubEvenement.findMany({
       where: {
-        type: type, // Filtre par type : 'CLUB' ou 'EVENEMENT'
-        OR: [
-          // Condition 1 : L'utilisateur est le responsable (créateur)
-          { responsableId: utilisateurId },
-          
-          // Condition 2 : L'utilisateur fait partie des membres
-          {
-            membres: {
-              some: {
-                utilisateurId: utilisateurId,
-              },
-            },
-          },
-        ],
+        etablissementId: user.etablissementId,
+        type,
+        OR: [{ responsableId: utilisateurId }, { membres: { some: { utilisateurId } } }],
       },
       include: {
-        responsable: {
-          select: { id: true, nom: true, prenom: true },
-        },
-        membres: {
-          where: {
-            utilisateurId: utilisateurId, // Permet de récupérer son rôle spécifique dans le club
-          },
-        },
+        responsable: userSafe,
+        membres: { where: { utilisateurId }, include: { utilisateur: userSafe } },
       },
     });
-  } 
+  }
 }
