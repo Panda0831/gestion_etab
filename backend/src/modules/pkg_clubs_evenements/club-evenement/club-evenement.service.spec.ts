@@ -34,6 +34,7 @@ describe('ClubEvenementService', () => {
         findUniqueOrThrow: jest.fn(),
       },
       clubEvenementMembre: { createMany: jest.fn() },
+      clubEvenementOrganisateur: { createMany: jest.fn() },
     };
     prisma = {
       utilisateur: { count: jest.fn().mockResolvedValue(1) },
@@ -160,6 +161,114 @@ describe('ClubEvenementService', () => {
     await expect(service.findOne('club-1', ETAB)).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  const evenementDto = {
+    nom: 'Journée sportive',
+    description: 'Tournoi inter-classes',
+    dateDebut: '2027-03-10T08:00:00.000Z',
+    dateFin: '2027-03-10T17:00:00.000Z',
+    lieu: 'Gymnase',
+    budgetEstime: 450.5,
+    responsableId: 'prof-1',
+    organisateurs: [
+      { utilisateurId: 'prof-2', role: 'COORDINATION' },
+      { utilisateurId: 'prof-1', role: 'ORGANISATEUR' },
+    ],
+  };
+
+  it('crée un événement avec dates, lieu, budget et organisateurs', async () => {
+    prisma.utilisateur.count.mockResolvedValue(2);
+
+    const result = await service.createEvenement(evenementDto, directeur);
+
+    expect(prisma.utilisateur.count).toHaveBeenCalledWith({
+      where: {
+        id: { in: ['prof-2', 'prof-1'] },
+        etablissementId: ETAB,
+      },
+    });
+    expect(tx.clubEvenement.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        etablissementId: ETAB,
+        nom: 'Journée sportive',
+        description: 'Tournoi inter-classes',
+        type: 'EVENEMENT',
+        dateDebut: new Date(evenementDto.dateDebut),
+        dateFin: new Date(evenementDto.dateFin),
+        lieu: 'Gymnase',
+        budgetEstime: 450.5,
+        statut: 'EN_PREPARATION',
+        responsableId: 'prof-1',
+      }),
+    });
+    expect(tx.clubEvenementOrganisateur.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          clubEvenementId: 'club-1',
+          utilisateurId: 'prof-2',
+          role: 'COORDINATION',
+        },
+        {
+          clubEvenementId: 'club-1',
+          utilisateurId: 'prof-1',
+          role: 'RESPONSABLE',
+        },
+      ],
+    });
+    expect(result.id).toBe('club-1');
+  });
+
+  it('rejette une date de fin antérieure au début', async () => {
+    await expect(
+      service.createEvenement(
+        { ...evenementDto, dateFin: '2027-03-09T08:00:00.000Z' },
+        directeur,
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(tx.clubEvenement.create).not.toHaveBeenCalled();
+  });
+
+  it('rejette un budget négatif', async () => {
+    await expect(
+      service.createEvenement({ ...evenementDto, budgetEstime: -10 }, directeur),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rejette un organisateur hors établissement', async () => {
+    prisma.utilisateur.count.mockResolvedValue(1);
+    await expect(
+      service.createEvenement(evenementDto, directeur),
+    ).rejects.toThrow(BadRequestException);
+    expect(tx.clubEvenement.create).not.toHaveBeenCalled();
+  });
+
+  it('utilise le créateur comme responsable par défaut', async () => {
+    const { responsableId: _omit, ...sansResponsable } = evenementDto;
+    prisma.utilisateur.count.mockResolvedValue(2);
+    await service.createEvenement(
+      { ...sansResponsable, organisateurs: [{ utilisateurId: 'prof-2' }] },
+      directeur,
+    );
+    expect(tx.clubEvenement.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ responsableId: 'dir-1' }),
+      }),
+    );
+    expect(tx.clubEvenementOrganisateur.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          clubEvenementId: 'club-1',
+          utilisateurId: 'prof-2',
+          role: 'ORGANISATEUR',
+        },
+        {
+          clubEvenementId: 'club-1',
+          utilisateurId: 'dir-1',
+          role: 'RESPONSABLE',
+        },
+      ],
+    });
   });
 
   it('empêche un utilisateur de consulter les clubs d’un autre', async () => {

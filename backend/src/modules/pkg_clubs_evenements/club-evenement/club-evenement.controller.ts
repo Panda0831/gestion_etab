@@ -15,6 +15,7 @@ import type { JwtPayload } from '../../pkg_auth/decorators/current-user.decorato
 import { Roles } from '../../pkg_auth/decorators/roles.decorator';
 import { ClubEvenementService } from './club-evenement.service';
 import { CreateClubEvenementDto } from './dto/create-club-evenement.dto';
+import { CreateEvenementDto } from './dto/create-evenement.dto';
 import { UpdateClubEvenementDto } from './dto/update-club-evenement.dto';
 import { UpdateStatutClubDto } from './dto/update-statut-club.dto';
 
@@ -27,6 +28,22 @@ export class ClubEvenementController {
   @ApiOperation({ summary: 'Créer un club avec responsable et membres' })
   create(@Body() dto: CreateClubEvenementDto, @CurrentUser() user: JwtPayload) {
     return this.clubEvenementService.create(dto, user);
+  }
+
+  @Post('evenement')
+  @Roles(
+    RoleUtilisateur.DIRECTEUR,
+    RoleUtilisateur.SECRETAIRE,
+    RoleUtilisateur.PROFESSEUR,
+  )
+  @ApiOperation({
+    summary: 'Créer un événement avec dates, lieu, budget et organisateurs',
+  })
+  createEvenement(
+    @Body() dto: CreateEvenementDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.clubEvenementService.createEvenement(dto, user);
   }
 
   @Get()

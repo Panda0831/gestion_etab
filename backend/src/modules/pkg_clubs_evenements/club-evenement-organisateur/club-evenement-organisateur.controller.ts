@@ -1,16 +1,20 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
 } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../pkg_auth/decorators/current-user.decorator';
+import type { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { ClubEvenementOrganisateurService } from './club-evenement-organisateur.service';
 import { CreateClubEvenementOrganisateurDto } from './dto/create-club-evenement-organisateur.dto';
 import { UpdateClubEvenementOrganisateurDto } from './dto/update-club-evenement-organisateur.dto';
 
+@ApiTags('Organisateurs d’événements')
 @Controller('club-evenement-organisateur')
 export class ClubEvenementOrganisateurController {
   constructor(
@@ -18,39 +22,39 @@ export class ClubEvenementOrganisateurController {
   ) {}
 
   @Post()
+  @ApiOperation({ summary: 'Ajouter un organisateur à un club ou événement' })
   create(
-    @Body()
-    createClubEvenementOrganisateurDto: CreateClubEvenementOrganisateurDto,
+    @Body() dto: CreateClubEvenementOrganisateurDto,
+    @CurrentUser() user: JwtPayload,
   ) {
-    return this.clubEvenementOrganisateurService.create(
-      createClubEvenementOrganisateurDto,
-    );
+    return this.clubEvenementOrganisateurService.create(dto, user);
   }
 
   @Get()
-  findAll() {
-    return this.clubEvenementOrganisateurService.findAll();
+  @ApiOperation({ summary: 'Lister les organisateurs de l’établissement' })
+  findAll(@CurrentUser() user: JwtPayload) {
+    return this.clubEvenementOrganisateurService.findAll(user);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.clubEvenementOrganisateurService.findOne(id);
+  @ApiOperation({ summary: 'Consulter une participation d’organisateur' })
+  findOne(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.clubEvenementOrganisateurService.findOne(id, user);
   }
 
   @Patch(':id')
+  @ApiOperation({ summary: 'Modifier le rôle d’un organisateur' })
   update(
     @Param('id') id: string,
-    @Body()
-    updateClubEvenementOrganisateurDto: UpdateClubEvenementOrganisateurDto,
+    @Body() dto: UpdateClubEvenementOrganisateurDto,
+    @CurrentUser() user: JwtPayload,
   ) {
-    return this.clubEvenementOrganisateurService.update(
-      id,
-      updateClubEvenementOrganisateurDto,
-    );
+    return this.clubEvenementOrganisateurService.update(id, dto, user);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.clubEvenementOrganisateurService.remove(id);
+  @ApiOperation({ summary: 'Retirer un organisateur' })
+  remove(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.clubEvenementOrganisateurService.remove(id, user);
   }
 }

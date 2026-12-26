@@ -8,6 +8,7 @@ import { RoleMembre, RoleUtilisateur, TypeActivite } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { CreateClubEvenementDto } from './dto/create-club-evenement.dto';
+import { CreateEvenementDto } from './dto/create-evenement.dto';
 import { UpdateClubEvenementDto } from './dto/update-club-evenement.dto';
 
 // Champs utilisateur exposés (jamais le hash du mot de passe)
@@ -97,6 +98,74 @@ export class ClubEvenementService {
     });
   }
 
+  /** Crée un événement avec dates, lieu, budget estimé et organisateurs. */
+  async createEvenement(dto: CreateEvenementDto, user: JwtPayload) {
+    const dateDebut = new Date(dto.dateDebut);
+    const dateFin = new Date(dto.dateFin);
+    if (Number.isNaN(dateDebut.getTime()) || Number.isNaN(dateFin.getTime())) {
+      throw new BadRequestException('Dates de l’événement invalides');
+    }
+    if (dateFin < dateDebut) {
+      throw new BadRequestException(
+        'La date de fin doit être postérieure ou égale à la date de début',
+      );
+    }
+    if (dto.budgetEstime !== undefined && dto.budgetEstime < 0) {
+      throw new BadRequestException('Le budget estimé ne peut pas être négatif');
+    }
+
+    const responsableId = dto.responsableId ?? user.sub;
+    const rolesParUtilisateur = new Map<string, string>();
+    for (const organisateur of dto.organisateurs ?? []) {
+      rolesParUtilisateur.set(
+        organisateur.utilisateurId,
+        organisateur.role?.trim() || 'ORGANISATEUR',
+      );
+    }
+    rolesParUtilisateur.set(responsableId, 'RESPONSABLE');
+
+    const identifiants = [...rolesParUtilisateur.keys()];
+    const existants = await this.prisma.utilisateur.count({
+      where: {
+        id: { in: identifiants },
+        etablissementId: user.etablissementId,
+      },
+    });
+    if (existants !== identifiants.length) {
+      throw new BadRequestException(
+        'Le responsable et les organisateurs doivent appartenir à l’établissement',
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const evenement = await tx.clubEvenement.create({
+        data: {
+          etablissementId: user.etablissementId,
+          nom: dto.nom.trim(),
+          description: dto.description?.trim() || null,
+          type: TypeActivite.EVENEMENT,
+          dateDebut,
+          dateFin,
+          lieu: dto.lieu?.trim() || null,
+          budgetEstime: dto.budgetEstime,
+          statut: dto.statut ?? 'EN_PREPARATION',
+          responsableId,
+        },
+      });
+      await tx.clubEvenementOrganisateur.createMany({
+        data: identifiants.map((utilisateurId) => ({
+          clubEvenementId: evenement.id,
+          utilisateurId,
+          role: rolesParUtilisateur.get(utilisateurId)!,
+        })),
+      });
+      return tx.clubEvenement.findUniqueOrThrow({
+        where: { id: evenement.id },
+        include,
+      });
+    });
+  }
+
   findAll(user: JwtPayload, type?: 'CLUB' | 'EVENEMENT') {
     return this.prisma.clubEvenement.findMany({
       where: {
@@ -119,7 +188,14 @@ export class ClubEvenementService {
   }
 
   async update(id: string, etablissementId: string, dto: UpdateClubEvenementDto) {
-    await this.findOne(id, etablissementId);
+    const existant = await this.findOne(id, etablissementId);
+    const dateDebut = dto.dateDebut ? new Date(dto.dateDebut) : existant.dateDebut;
+    const dateFin = dto.dateFin ? new Date(dto.dateFin) : existant.dateFin;
+    if (dateDebut && dateFin && dateFin < dateDebut) {
+      throw new BadRequestException(
+        'La date de fin doit être postérieure ou égale à la date de début',
+      );
+    }
     return this.prisma.clubEvenement.update({
       where: { id },
       data: {
@@ -128,6 +204,11 @@ export class ClubEvenementService {
         ...(dto.description !== undefined
           ? { description: dto.description?.trim() || null }
           : {}),
+        ...(dto.lieu !== undefined
+          ? { lieu: dto.lieu?.trim() || null }
+          : {}),
+        ...(dto.dateDebut !== undefined ? { dateDebut } : {}),
+        ...(dto.dateFin !== undefined ? { dateFin } : {}),
       },
     });
   }
