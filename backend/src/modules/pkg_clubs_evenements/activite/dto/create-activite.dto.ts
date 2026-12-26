@@ -1,10 +1,18 @@
-import { IsDateString, IsOptional, IsString, IsUUID, MaxLength } from "class-validator";
+import {
+  IsDateString,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 
 export class CreateActiviteDto {
   @IsUUID()
   clubEvenementId: string;
 
   @IsString()
+  @IsNotEmpty()
   @MaxLength(255)
   titre: string;
 
