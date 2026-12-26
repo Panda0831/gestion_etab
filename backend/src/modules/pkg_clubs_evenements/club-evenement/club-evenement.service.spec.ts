@@ -271,6 +271,78 @@ describe('ClubEvenementService', () => {
     });
   });
 
+  it('permet au Directeur de valider puis d’annuler un événement', async () => {
+    prisma.clubEvenement.findFirst.mockResolvedValue({
+      id: 'event-1',
+      type: 'EVENEMENT',
+      statut: 'EN_PREPARATION',
+    });
+    prisma.clubEvenement.update.mockResolvedValue({ id: 'event-1', statut: 'VALIDE' });
+
+    await service.changerStatut('event-1', 'VALIDE', directeur);
+    expect(prisma.clubEvenement.update).toHaveBeenCalledWith({
+      where: { id: 'event-1' },
+      data: { statut: 'VALIDE' },
+    });
+
+    prisma.clubEvenement.findFirst.mockResolvedValue({
+      id: 'event-1',
+      type: 'EVENEMENT',
+      statut: 'VALIDE',
+    });
+    await service.changerStatut('event-1', 'ANNULE', directeur);
+    expect(prisma.clubEvenement.update).toHaveBeenLastCalledWith({
+      where: { id: 'event-1' },
+      data: { statut: 'ANNULE' },
+    });
+  });
+
+  it('réserve la validation d’un événement au Directeur', async () => {
+    prisma.clubEvenement.findFirst.mockResolvedValue({
+      id: 'event-1',
+      type: 'EVENEMENT',
+      statut: 'EN_PREPARATION',
+    });
+    await expect(
+      service.changerStatut('event-1', 'VALIDE', {
+        ...directeur,
+        role: 'SECRETAIRE',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(prisma.clubEvenement.update).not.toHaveBeenCalled();
+  });
+
+  it('autorise le secrétariat à valider une demande de club', async () => {
+    prisma.clubEvenement.findFirst.mockResolvedValue({
+      id: 'club-1',
+      type: 'CLUB',
+      statut: 'EN_PREPARATION',
+    });
+    await service.changerStatut('club-1', 'VALIDE', {
+      ...directeur,
+      role: 'SECRETAIRE',
+    });
+    expect(prisma.clubEvenement.update).toHaveBeenCalledWith({
+      where: { id: 'club-1' },
+      data: { statut: 'VALIDE' },
+    });
+  });
+
+  it('refuse les transitions de statut invalides', async () => {
+    prisma.clubEvenement.findFirst.mockResolvedValue({
+      id: 'event-1',
+      type: 'EVENEMENT',
+      statut: 'ANNULE',
+    });
+    await expect(
+      service.changerStatut('event-1', 'VALIDE', directeur),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      service.changerStatut('event-1', 'ANNULE', directeur),
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.clubEvenement.update).not.toHaveBeenCalled();
+  });
+
   it('empêche un utilisateur de consulter les clubs d’un autre', async () => {
     await expect(
       service.findByUtilisateur('autre-1', 'CLUB', eleve),

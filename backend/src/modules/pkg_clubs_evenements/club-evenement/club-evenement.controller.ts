@@ -85,11 +85,7 @@ export class ClubEvenementController {
     @Body() dto: UpdateStatutClubDto,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.clubEvenementService.changerStatut(
-      id,
-      user.etablissementId,
-      dto.statut,
-    );
+    return this.clubEvenementService.changerStatut(id, dto.statut, user);
   }
 
   @Patch(':id')

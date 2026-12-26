@@ -233,10 +233,26 @@ export class ClubEvenementService {
 
   async changerStatut(
     id: string,
-    etablissementId: string,
     statut: 'VALIDE' | 'ANNULE',
+    user: JwtPayload,
   ) {
-    await this.findOne(id, etablissementId);
+    const existant = await this.findOne(id, user.etablissementId);
+    if (
+      existant.type === TypeActivite.EVENEMENT &&
+      user.role !== RoleUtilisateur.DIRECTEUR
+    ) {
+      throw new ForbiddenException(
+        'La validation ou l’annulation d’un événement est réservée au Directeur',
+      );
+    }
+    if (existant.statut === statut) {
+      throw new BadRequestException(`Le statut est déjà ${statut}`);
+    }
+    if (statut === 'VALIDE' && existant.statut !== 'EN_PREPARATION') {
+      throw new BadRequestException(
+        'Seul un élément en préparation peut être validé',
+      );
+    }
     return this.prisma.clubEvenement.update({ where: { id }, data: { statut } });
   }
 
