@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { get, post } from "../../services/api";
+import { get, patch, post } from "../../services/api";
+import { User } from "../../types/auth";
 import "./GestionClubs.css";
 import "./GestionEvenements.css";
 
@@ -57,7 +58,7 @@ const formaterBudget = (valeur?: number | string | null) => {
       }).format(nombre);
 };
 
-export default function GestionEvenements({ user }: { user: { id: string } | null }) {
+export default function GestionEvenements({ user }: { user: User | null }) {
   const [utilisateurs, setUtilisateurs] = useState<Utilisateur[]>([]);
   const [evenements, setEvenements] = useState<Evenement[]>([]);
   const [loading, setLoading] = useState(true);
@@ -77,6 +78,7 @@ export default function GestionEvenements({ user }: { user: { id: string } | nul
   const [organisateurs, setOrganisateurs] = useState<Record<string, string>>({});
   const [recherche, setRecherche] = useState("");
   const [saving, setSaving] = useState(false);
+  const [statutActionId, setStatutActionId] = useState<string | null>(null);
 
   const charger = useCallback(async () => {
     setLoading(true);
@@ -165,6 +167,25 @@ export default function GestionEvenements({ user }: { user: { id: string } | nul
       setErreur((err as Error).message || "Échec de la création de l’événement.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const changerStatut = async (event: Evenement, statut: "VALIDE" | "ANNULE") => {
+    setStatutActionId(event.id);
+    setErreur(null);
+    setSucces(null);
+    try {
+      await patch(`/club-evenement/${event.id}/statut`, { statut });
+      setSucces(
+        statut === "VALIDE"
+          ? `Événement « ${event.nom} » validé.`
+          : `Événement « ${event.nom} » annulé.`,
+      );
+      await charger();
+    } catch (err) {
+      setErreur((err as Error).message || "Échec de la mise à jour du statut.");
+    } finally {
+      setStatutActionId(null);
     }
   };
 
@@ -404,6 +425,28 @@ export default function GestionEvenements({ user }: { user: { id: string } | nul
                     </span>
                   ))}
                 </div>
+                {user?.role === "DIRECTEUR" && event.statut !== "ANNULE" && (
+                  <div className="ge-actions">
+                    {event.statut === "EN_PREPARATION" && (
+                      <button
+                        type="button"
+                        className="gc-btn gc-btn--success"
+                        disabled={statutActionId !== null}
+                        onClick={() => changerStatut(event, "VALIDE")}
+                      >
+                        {statutActionId === event.id ? "Mise à jour…" : "Valider"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="gc-btn gc-btn--danger"
+                      disabled={statutActionId !== null}
+                      onClick={() => changerStatut(event, "ANNULE")}
+                    >
+                      Annuler
+                    </button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

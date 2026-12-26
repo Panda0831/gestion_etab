@@ -23,6 +23,53 @@
   color: #64748b;
 }
 
+.ge-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.gc-btn--success {
+  background: #10b981;
+  color: #fff;
+}
+
+.gc-btn--success:hover:not(:disabled) {
+  background: #059669;
+}
+
+.gc-btn--danger {
+  background: #fff;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.gc-btn--danger:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+.dir-layout .ge-actions {
+  border-color: var(--border, rgba(255, 255, 255, 0.12));
+}
+
+.dir-layout .gc-btn--success {
+  background: var(--accent, #34d399);
+  color: var(--accent-ink, #04241c);
+}
+
+.dir-layout .gc-btn--danger {
+  background: transparent;
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.dir-layout .gc-btn--danger:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.12);
+}
+
 .dir-layout .ge-role-input {
   background: rgba(4, 36, 28, 0.7);
   border-color: var(--border-strong, rgba(255, 255, 255, 0.2));
