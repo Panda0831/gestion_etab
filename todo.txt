@@ -170,7 +170,7 @@ Légende :
 
 [x] Modèles Prisma : ClubEvenement, Activite, ClubEvenementMembre, ClubEvenementOrganisateur
 [x] CRUD backend des 4 entités Clubs/Événements
-[ ] Création d'un club avec responsable, description et membres (rôle MEMBRE / BUREAU)
+[x] Création d'un club avec responsable, description et membres (rôle MEMBRE / BUREAU) — création atomique + scoplage établissement et droits sur les adhésions
 [ ] Création d'un événement (dates, lieu, budget estimé, organisateurs)
 [ ] Validation / annulation d'un événement par le Directeur (statut VALIDE / ANNULE)
 [ ] Activités d'un club : agenda, dates, lieux
