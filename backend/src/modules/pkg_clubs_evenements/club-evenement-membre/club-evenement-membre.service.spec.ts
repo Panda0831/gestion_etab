@@ -7,6 +7,7 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { DiscussionSynchronisationService } from '../../pkg_communication/discussion/discussion-synchronisation.service';
 import { ClubEvenementMembreService } from './club-evenement-membre.service';
 
 const ETAB = 'etab-1';
@@ -42,8 +43,10 @@ const adhesion = {
 describe('ClubEvenementMembreService', () => {
   let service: ClubEvenementMembreService;
   let prisma: any;
+  let discussionSync: { synchroniserMembres: jest.Mock };
 
   beforeEach(async () => {
+    discussionSync = { synchroniserMembres: jest.fn().mockResolvedValue(undefined) };
     prisma = {
       clubEvenement: { findFirst: jest.fn().mockResolvedValue(club) },
       utilisateur: { findFirst: jest.fn().mockResolvedValue({ id: 'eleve-1' }) },
@@ -61,6 +64,10 @@ describe('ClubEvenementMembreService', () => {
       providers: [
         ClubEvenementMembreService,
         { provide: PrismaService, useValue: prisma },
+        {
+          provide: DiscussionSynchronisationService,
+          useValue: discussionSync,
+        },
       ],
     }).compile();
 
@@ -80,6 +87,10 @@ describe('ClubEvenementMembreService', () => {
           role: 'MEMBRE',
         },
       }),
+    );
+    expect(discussionSync.synchroniserMembres).toHaveBeenCalledWith(
+      'club-1',
+      ETAB,
     );
   });
 
@@ -209,6 +220,10 @@ describe('ClubEvenementMembreService', () => {
     expect(prisma.clubEvenementMembre.delete).toHaveBeenCalledWith({
       where: { id: 'membre-1' },
     });
+    expect(discussionSync.synchroniserMembres).toHaveBeenCalledWith(
+      'club-1',
+      ETAB,
+    );
 
     prisma.clubEvenementMembre.findFirst.mockResolvedValue({
       ...adhesion,

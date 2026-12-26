@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -117,6 +118,7 @@ describe('DiscussionService', () => {
   });
 
   it('crée une discussion CLUB à partir des membres et organisateurs du club', async () => {
+    prisma.discussion.findFirst.mockResolvedValue(null);
     await service.create(
       { nom: 'Club robotique', type: 'CLUB', referenceId: 'club-1' },
       professeur,
@@ -137,6 +139,16 @@ describe('DiscussionService', () => {
         { utilisateurId: 'eleve-1' },
       ],
     );
+  });
+
+  it('refuse de créer un doublon de discussion pour un club ou un événement', async () => {
+    await expect(
+      service.create(
+        { nom: 'Club robotique', type: 'CLUB', referenceId: 'club-1' },
+        professeur,
+      ),
+    ).rejects.toThrow(ConflictException);
+    expect(prisma.discussion.create).not.toHaveBeenCalled();
   });
 
   it('exige une référence pour une discussion de type CLASSE', async () => {

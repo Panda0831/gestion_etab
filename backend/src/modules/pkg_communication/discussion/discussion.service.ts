@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -168,6 +169,26 @@ export class DiscussionService {
 
   async create(dto: CreateDiscussionDto, user: JwtPayload) {
     this.assertCreateRole(user);
+
+    // Une discussion de club ou d'événement est créée automatiquement : évite les doublons.
+    if (
+      dto.type === TypeDiscussion.CLUB ||
+      dto.type === TypeDiscussion.EVENEMENT
+    ) {
+      const existante = await this.prisma.discussion.findFirst({
+        where: {
+          etablissementId: user.etablissementId,
+          type: dto.type,
+          referenceId: dto.referenceId,
+        },
+        select: { id: true },
+      });
+      if (existante) {
+        throw new ConflictException(
+          'Une discussion existe déjà pour ce club ou cet événement',
+        );
+      }
+    }
 
     const referenceMembers = await this.resolveReferenceMembers(dto, user);
     const extraIds = (dto.membreIds ?? []).filter(Boolean);

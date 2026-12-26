@@ -7,6 +7,7 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { DiscussionSynchronisationService } from '../../pkg_communication/discussion/discussion-synchronisation.service';
 import { ClubEvenementOrganisateurService } from './club-evenement-organisateur.service';
 
 const ETAB = 'etab-1';
@@ -29,8 +30,10 @@ const organisateur = {
 describe('ClubEvenementOrganisateurService', () => {
   let service: ClubEvenementOrganisateurService;
   let prisma: any;
+  let discussionSync: { synchroniserMembres: jest.Mock };
 
   beforeEach(async () => {
+    discussionSync = { synchroniserMembres: jest.fn().mockResolvedValue(undefined) };
     prisma = {
       clubEvenement: { findFirst: jest.fn().mockResolvedValue(club) },
       utilisateur: { findFirst: jest.fn().mockResolvedValue({ id: 'prof-2' }) },
@@ -48,6 +51,10 @@ describe('ClubEvenementOrganisateurService', () => {
       providers: [
         ClubEvenementOrganisateurService,
         { provide: PrismaService, useValue: prisma },
+        {
+          provide: DiscussionSynchronisationService,
+          useValue: discussionSync,
+        },
       ],
     }).compile();
 
@@ -69,6 +76,10 @@ describe('ClubEvenementOrganisateurService', () => {
           role: 'LOGISTIQUE',
         },
       }),
+    );
+    expect(discussionSync.synchroniserMembres).toHaveBeenCalledWith(
+      'event-1',
+      ETAB,
     );
   });
 

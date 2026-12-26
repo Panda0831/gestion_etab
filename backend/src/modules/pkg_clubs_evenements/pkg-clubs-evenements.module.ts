@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PkgCommunicationModule } from '../pkg_communication/pkg-communication.module';
 
 import { ActiviteController } from './activite/activite.controller';
 import { ActiviteService } from './activite/activite.service';
@@ -13,6 +14,7 @@ import { ClubEvenementOrganisateurController } from './club-evenement-organisate
 import { ClubEvenementOrganisateurService } from './club-evenement-organisateur/club-evenement-organisateur.service';
 
 @Module({
+  imports: [PkgCommunicationModule],
   controllers: [
     ActiviteController,
     ClubEvenementController,

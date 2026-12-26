@@ -8,6 +8,7 @@ import {
 import { RoleUtilisateur } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { DiscussionSynchronisationService } from '../../pkg_communication/discussion/discussion-synchronisation.service';
 import { CreateClubEvenementOrganisateurDto } from './dto/create-club-evenement-organisateur.dto';
 import { UpdateClubEvenementOrganisateurDto } from './dto/update-club-evenement-organisateur.dto';
 
@@ -31,7 +32,10 @@ type ClubRef = { id: string; responsableId: string | null };
 
 @Injectable()
 export class ClubEvenementOrganisateurService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly discussionSync: DiscussionSynchronisationService,
+  ) {}
 
   private estAdministrateur(user: JwtPayload) {
     return (
@@ -90,7 +94,7 @@ export class ClubEvenementOrganisateurService {
       throw new ConflictException('Cet utilisateur est déjà organisateur');
     }
 
-    return this.prisma.clubEvenementOrganisateur.create({
+    const organisateur = await this.prisma.clubEvenementOrganisateur.create({
       data: {
         clubEvenementId: club.id,
         utilisateurId: dto.utilisateurId,
@@ -98,6 +102,8 @@ export class ClubEvenementOrganisateurService {
       },
       include,
     });
+    await this.discussionSync.synchroniserMembres(club.id, user.etablissementId);
+    return organisateur;
   }
 
   findAll(user: JwtPayload) {
@@ -145,6 +151,13 @@ export class ClubEvenementOrganisateurService {
     if (!soiMeme) {
       await this.peutGerer(existant.clubEvenement, user);
     }
-    return this.prisma.clubEvenementOrganisateur.delete({ where: { id } });
+    const deleted = await this.prisma.clubEvenementOrganisateur.delete({
+      where: { id },
+    });
+    await this.discussionSync.synchroniserMembres(
+      existant.clubEvenement.id,
+      user.etablissementId,
+    );
+    return deleted;
   }
 }

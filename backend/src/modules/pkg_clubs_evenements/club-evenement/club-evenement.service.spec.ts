@@ -6,6 +6,7 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { DiscussionSynchronisationService } from '../../pkg_communication/discussion/discussion-synchronisation.service';
 import { ClubEvenementService } from './club-evenement.service';
 import { CreateClubEvenementDto } from './dto/create-club-evenement.dto';
 
@@ -26,8 +27,23 @@ describe('ClubEvenementService', () => {
   let service: ClubEvenementService;
   let prisma: any;
   let tx: any;
+  let discussionSync: Record<string, jest.Mock>;
 
   beforeEach(async () => {
+    discussionSync = {
+      creerPourClubEvenement: jest.fn().mockImplementation((p: any) =>
+        Promise.resolve({
+          id: 'disc-1',
+          etablissementId: p.etablissementId,
+          nom: p.nom,
+          type: p.type,
+        }),
+      ),
+      notifierCreation: jest.fn(),
+      synchroniserMembres: jest.fn().mockResolvedValue(undefined),
+      synchroniserNom: jest.fn().mockResolvedValue(undefined),
+      supprimerPourClubEvenement: jest.fn().mockResolvedValue(undefined),
+    };
     tx = {
       clubEvenement: {
         create: jest.fn(),
@@ -59,6 +75,10 @@ describe('ClubEvenementService', () => {
       providers: [
         ClubEvenementService,
         { provide: PrismaService, useValue: prisma },
+        {
+          provide: DiscussionSynchronisationService,
+          useValue: discussionSync,
+        },
       ],
     }).compile();
 
@@ -106,6 +126,18 @@ describe('ClubEvenementService', () => {
       ],
     });
     expect(result.id).toBe('club-1');
+    expect(discussionSync.creerPourClubEvenement).toHaveBeenCalledWith({
+      tx,
+      clubEvenementId: 'club-1',
+      etablissementId: ETAB,
+      nom: 'Club robotique',
+      type: 'CLUB',
+      utilisateurIds: ['eleve-1', 'eleve-2', 'prof-1'],
+    });
+    expect(discussionSync.notifierCreation).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'disc-1' }),
+      ['eleve-1', 'eleve-2', 'prof-1'],
+    );
   });
 
   it('promet le responsable en BUREAU même s’il figure comme MEMBRE', async () => {
@@ -217,6 +249,18 @@ describe('ClubEvenementService', () => {
       ],
     });
     expect(result.id).toBe('club-1');
+    expect(discussionSync.creerPourClubEvenement).toHaveBeenCalledWith({
+      tx,
+      clubEvenementId: 'club-1',
+      etablissementId: ETAB,
+      nom: 'Journée sportive',
+      type: 'EVENEMENT',
+      utilisateurIds: ['prof-2', 'prof-1'],
+    });
+    expect(discussionSync.notifierCreation).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'disc-1' }),
+      ['prof-2', 'prof-1'],
+    );
   });
 
   it('rejette une date de fin antérieure au début', async () => {
@@ -341,6 +385,32 @@ describe('ClubEvenementService', () => {
       service.changerStatut('event-1', 'ANNULE', directeur),
     ).rejects.toThrow(BadRequestException);
     expect(prisma.clubEvenement.update).not.toHaveBeenCalled();
+  });
+
+  it('synchronise le nom et supprime la discussion associée au club', async () => {
+    prisma.clubEvenement.findFirst.mockResolvedValue({
+      id: 'club-1',
+      nom: 'Ancien nom',
+      type: 'CLUB',
+    });
+    prisma.clubEvenement.update.mockResolvedValue({
+      id: 'club-1',
+      nom: 'Nouveau nom',
+    });
+    prisma.clubEvenement.delete.mockResolvedValue({ id: 'club-1' });
+
+    await service.update('club-1', ETAB, { nom: 'Nouveau nom' });
+    expect(discussionSync.synchroniserNom).toHaveBeenCalledWith(
+      'club-1',
+      ETAB,
+      'Nouveau nom',
+    );
+
+    await service.remove('club-1', ETAB);
+    expect(discussionSync.supprimerPourClubEvenement).toHaveBeenCalledWith(
+      'club-1',
+      ETAB,
+    );
   });
 
   it('empêche un utilisateur de consulter les clubs d’un autre', async () => {

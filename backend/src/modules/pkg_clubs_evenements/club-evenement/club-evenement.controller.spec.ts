@@ -1,4 +1,5 @@
 import { PrismaService } from '../../../prisma/prisma.service';
+import { DiscussionSynchronisationService } from '../../pkg_communication/discussion/discussion-synchronisation.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ClubEvenementController } from './club-evenement.controller';
 import { ClubEvenementService } from './club-evenement.service';
@@ -13,6 +14,10 @@ describe('ClubEvenementController', () => {
         ClubEvenementService,
         {
           provide: PrismaService,
+          useValue: {},
+        },
+        {
+          provide: DiscussionSynchronisationService,
           useValue: {},
         },
       ],

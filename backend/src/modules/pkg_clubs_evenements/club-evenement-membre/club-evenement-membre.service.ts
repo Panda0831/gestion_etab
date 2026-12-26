@@ -13,6 +13,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { DiscussionSynchronisationService } from '../../pkg_communication/discussion/discussion-synchronisation.service';
 import { CreateClubEvenementMembreDto } from './dto/create-club-evenement-membre.dto';
 import { UpdateClubEvenementMembreDto } from './dto/update-club-evenement-membre.dto';
 
@@ -36,7 +37,10 @@ type ClubRef = { id: string; responsableId: string | null };
 
 @Injectable()
 export class ClubEvenementMembreService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly discussionSync: DiscussionSynchronisationService,
+  ) {}
 
   private estAdministrateur(user: JwtPayload) {
     return (
@@ -126,10 +130,12 @@ export class ClubEvenementMembreService {
       throw new ConflictException('Cet utilisateur est déjà membre');
     }
 
-    return this.prisma.clubEvenementMembre.create({
+    const membre = await this.prisma.clubEvenementMembre.create({
       data: { clubEvenementId: club.id, utilisateurId: dto.utilisateurId, role },
       include,
     });
+    await this.discussionSync.synchroniserMembres(club.id, user.etablissementId);
+    return membre;
   }
 
   findAll(user: JwtPayload) {
@@ -190,6 +196,13 @@ export class ClubEvenementMembreService {
     if (!soiMeme) {
       await this.peutGerer(existant.clubEvenement, user);
     }
-    return this.prisma.clubEvenementMembre.delete({ where: { id } });
+    const deleted = await this.prisma.clubEvenementMembre.delete({
+      where: { id },
+    });
+    await this.discussionSync.synchroniserMembres(
+      existant.clubEvenement.id,
+      user.etablissementId,
+    );
+    return deleted;
   }
 }

@@ -7,6 +7,7 @@ import {
 import { RoleMembre, RoleUtilisateur, TypeActivite } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { DiscussionSynchronisationService } from '../../pkg_communication/discussion/discussion-synchronisation.service';
 import { CreateClubEvenementDto } from './dto/create-club-evenement.dto';
 import { CreateEvenementDto } from './dto/create-evenement.dto';
 import { UpdateClubEvenementDto } from './dto/update-club-evenement.dto';
@@ -24,7 +25,10 @@ const include = {
 
 @Injectable()
 export class ClubEvenementService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly discussionSync: DiscussionSynchronisationService,
+  ) {}
 
   private estAdministrateur(user: JwtPayload) {
     return (
@@ -73,7 +77,7 @@ export class ClubEvenementService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const { club, discussion } = await this.prisma.$transaction(async (tx) => {
       const club = await tx.clubEvenement.create({
         data: {
           etablissementId: user.etablissementId,
@@ -91,11 +95,22 @@ export class ClubEvenementService {
           role: rolesParUtilisateur.get(utilisateurId)!,
         })),
       });
-      return tx.clubEvenement.findUniqueOrThrow({
+      const discussion = await this.discussionSync.creerPourClubEvenement({
+        tx,
+        clubEvenementId: club.id,
+        etablissementId: user.etablissementId,
+        nom: club.nom,
+        type: TypeActivite.CLUB,
+        utilisateurIds: identifiants,
+      });
+      const detail = await tx.clubEvenement.findUniqueOrThrow({
         where: { id: club.id },
         include,
       });
+      return { club: detail, discussion };
     });
+    this.discussionSync.notifierCreation(discussion, identifiants);
+    return club;
   }
 
   /** Crée un événement avec dates, lieu, budget estimé et organisateurs. */
@@ -137,33 +152,46 @@ export class ClubEvenementService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const evenement = await tx.clubEvenement.create({
-        data: {
-          etablissementId: user.etablissementId,
-          nom: dto.nom.trim(),
-          description: dto.description?.trim() || null,
-          type: TypeActivite.EVENEMENT,
-          dateDebut,
-          dateFin,
-          lieu: dto.lieu?.trim() || null,
-          budgetEstime: dto.budgetEstime,
-          statut: dto.statut ?? 'EN_PREPARATION',
-          responsableId,
-        },
-      });
-      await tx.clubEvenementOrganisateur.createMany({
-        data: identifiants.map((utilisateurId) => ({
+    const { evenement, discussion } = await this.prisma.$transaction(
+      async (tx) => {
+        const evenement = await tx.clubEvenement.create({
+          data: {
+            etablissementId: user.etablissementId,
+            nom: dto.nom.trim(),
+            description: dto.description?.trim() || null,
+            type: TypeActivite.EVENEMENT,
+            dateDebut,
+            dateFin,
+            lieu: dto.lieu?.trim() || null,
+            budgetEstime: dto.budgetEstime,
+            statut: dto.statut ?? 'EN_PREPARATION',
+            responsableId,
+          },
+        });
+        await tx.clubEvenementOrganisateur.createMany({
+          data: identifiants.map((utilisateurId) => ({
+            clubEvenementId: evenement.id,
+            utilisateurId,
+            role: rolesParUtilisateur.get(utilisateurId)!,
+          })),
+        });
+        const discussion = await this.discussionSync.creerPourClubEvenement({
+          tx,
           clubEvenementId: evenement.id,
-          utilisateurId,
-          role: rolesParUtilisateur.get(utilisateurId)!,
-        })),
-      });
-      return tx.clubEvenement.findUniqueOrThrow({
-        where: { id: evenement.id },
-        include,
-      });
-    });
+          etablissementId: user.etablissementId,
+          nom: evenement.nom,
+          type: TypeActivite.EVENEMENT,
+          utilisateurIds: identifiants,
+        });
+        const detail = await tx.clubEvenement.findUniqueOrThrow({
+          where: { id: evenement.id },
+          include,
+        });
+        return { evenement: detail, discussion };
+      },
+    );
+    this.discussionSync.notifierCreation(discussion, identifiants);
+    return evenement;
   }
 
   findAll(user: JwtPayload, type?: 'CLUB' | 'EVENEMENT') {
@@ -196,7 +224,7 @@ export class ClubEvenementService {
         'La date de fin doit être postérieure ou égale à la date de début',
       );
     }
-    return this.prisma.clubEvenement.update({
+    const updated = await this.prisma.clubEvenement.update({
       where: { id },
       data: {
         ...dto,
@@ -211,11 +239,21 @@ export class ClubEvenementService {
         ...(dto.dateFin !== undefined ? { dateFin } : {}),
       },
     });
+    if (dto.nom !== undefined && dto.nom.trim() !== existant.nom) {
+      await this.discussionSync.synchroniserNom(
+        id,
+        etablissementId,
+        updated.nom,
+      );
+    }
+    return updated;
   }
 
   async remove(id: string, etablissementId: string) {
     await this.findOne(id, etablissementId);
-    return this.prisma.clubEvenement.delete({ where: { id } });
+    const deleted = await this.prisma.clubEvenement.delete({ where: { id } });
+    await this.discussionSync.supprimerPourClubEvenement(id, etablissementId);
+    return deleted;
   }
 
   // Demandes de clubs en attente de validation

@@ -6,6 +6,7 @@ import { CommunicationService } from './communication/communication.service';
 
 import { DiscussionController } from './discussion/discussion.controller';
 import { DiscussionService } from './discussion/discussion.service';
+import { DiscussionSynchronisationService } from './discussion/discussion-synchronisation.service';
 
 import { DiscussionMembreController } from './discussion-membre/discussion-membre.controller';
 import { DiscussionMembreService } from './discussion-membre/discussion-membre.service';
@@ -32,6 +33,7 @@ import { NotificationService } from './notifications/notification.service';
   providers: [
     CommunicationService,
     DiscussionService,
+    DiscussionSynchronisationService,
     DiscussionMembreService,
     MessageService,
     FournitureService,
@@ -42,6 +44,7 @@ import { NotificationService } from './notifications/notification.service';
   exports: [
     CommunicationService,
     DiscussionService,
+    DiscussionSynchronisationService,
     DiscussionMembreService,
     MessageService,
     FournitureService,
