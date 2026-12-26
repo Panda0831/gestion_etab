@@ -31,12 +31,7 @@ type Filtre = "TOUTES" | TypeDiscussion;
 
 const FILTRES: Filtre[] = ["TOUTES", "GENERAL", "CLASSE", "CLUB", "EVENEMENT"];
 const TYPES: TypeDiscussion[] = ["GENERAL", "CLASSE", "CLUB", "EVENEMENT"];
-
-interface ClubRef {
-  id: string;
-  nom: string;
-  type: "CLUB" | "EVENEMENT";
-}
+const TYPES_CREABLES: TypeDiscussion[] = ["GENERAL", "CLASSE"];
 
 const formInitial = {
   nom: "",
@@ -96,7 +91,6 @@ export default function Messagerie({ user }: { user: User }) {
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState(formInitial);
   const [classes, setClasses] = useState<Classe[]>([]);
-  const [clubs, setClubs] = useState<ClubRef[]>([]);
   const [destinataires, setDestinataires] = useState<Destinataire[]>([]);
   const [creating, setCreating] = useState(false);
   const [formMsg, setFormMsg] = useState<{ ok: boolean; texte: string } | null>(
@@ -143,12 +137,10 @@ export default function Messagerie({ user }: { user: User }) {
     if (!peutCreer) return;
     Promise.all([
       get<Classe[]>("/classe"),
-      get<ClubRef[]>("/club-evenement"),
       get<Destinataire[]>("/communication/destinataires"),
     ])
-      .then(([c, cl, d]) => {
+      .then(([c, d]) => {
         setClasses(c);
-        setClubs(cl);
         setDestinataires(d);
       })
       .catch(() => {});
@@ -379,12 +371,8 @@ export default function Messagerie({ user }: { user: User }) {
         id: c.id,
         label: `${c.niveau ? `${c.niveau.nom} - ` : ""}${c.nom}`,
       }));
-    if (form.type === "CLUB" || form.type === "EVENEMENT")
-      return clubs
-        .filter((c) => c.type === form.type)
-        .map((c) => ({ id: c.id, label: c.nom }));
     return [];
-  }, [form.type, classes, clubs]);
+  }, [form.type, classes]);
 
   return (
     <div className="msg-page">
@@ -447,7 +435,7 @@ export default function Messagerie({ user }: { user: User }) {
                     })
                   }
                 >
-                  {TYPES.map((t) => (
+                  {TYPES_CREABLES.map((t) => (
                     <option key={t} value={t}>
                       {TYPE_DISCUSSION_LABELS[t]}
                     </option>
@@ -456,9 +444,7 @@ export default function Messagerie({ user }: { user: User }) {
               </label>
               {form.type !== "GENERAL" && (
                 <label className="msg-field">
-                  <span>
-                    {form.type === "CLASSE" ? "Classe" : "Club / Événement"}
-                  </span>
+                  <span>Classe</span>
                   <select
                     required
                     value={form.referenceId}
@@ -497,6 +483,11 @@ export default function Messagerie({ user }: { user: User }) {
                 ))}
               </select>
             </label>
+
+            <p className="msg-create-hint">
+              Les discussions des clubs et événements sont créées automatiquement
+              avec leurs membres et organisateurs.
+            </p>
 
             <div className="msg-create-footer">
               <button

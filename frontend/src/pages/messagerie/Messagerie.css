@@ -185,6 +185,12 @@
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
+.msg-create-hint {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: var(--neutral-500);
+}
+
 .msg-create-footer {
   display: flex;
   align-items: center;
