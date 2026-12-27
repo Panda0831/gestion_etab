@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { CreateEleveDto } from './dto/create-eleve.dto';
@@ -123,14 +127,32 @@ export class EleveService {
     }));
   }
 
-  async validerInscription(id: string, classeId: string) {
-    const eleve = await this.findOne(id);
+  /** Valide une demande d'admission et affecte l'élève à une classe du même établissement. */
+  async validerInscription(
+    id: string,
+    classeId: string,
+    user: JwtPayload,
+  ) {
+    const eleve = await this.prisma.eleve.findUnique({
+      where: { id },
+      include: { utilisateur: true },
+    });
+    if (!eleve || eleve.utilisateur?.etablissementId !== user.etablissementId) {
+      throw new NotFoundException(`Élève avec ID ${id} non trouvé`);
+    }
+    if (eleve.statutInscription !== 'EN_ATTENTE') {
+      throw new BadRequestException(
+        'Seule une demande d’inscription en attente peut être validée',
+      );
+    }
 
     const classe = await this.prisma.classe.findUnique({
       where: { id: classeId },
       include: { niveau: true },
     });
-    if (!classe) throw new NotFoundException(`Classe ${classeId} introuvable`);
+    if (!classe || classe.niveau?.etablissementId !== user.etablissementId) {
+      throw new NotFoundException(`Classe ${classeId} introuvable`);
+    }
 
     const updated = await this.prisma.eleve.update({
       where: { id },

@@ -1,16 +1,23 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
 } from '@nestjs/common';
-import { TransactionFinanciereService } from './transaction-financiere.service';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RoleUtilisateur, StatutPaiement } from '@prisma/client';
+import { CurrentUser } from '../../pkg_auth/decorators/current-user.decorator';
+import type { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { Roles } from '../../pkg_auth/decorators/roles.decorator';
 import { CreateTransactionFinanciereDto } from './dto/create-transaction-financiere.dto';
 import { UpdateTransactionFinanciereDto } from './dto/update-transaction-financiere.dto';
+import { TransactionFinanciereService } from './transaction-financiere.service';
 
+@ApiTags('Transactions financières')
 @Controller('transaction-financiere')
 export class TransactionFinanciereController {
   constructor(
@@ -18,37 +25,57 @@ export class TransactionFinanciereController {
   ) {}
 
   @Post()
+  @ApiOperation({ summary: 'Enregistrer un paiement en attente' })
   create(
-    @Body() createTransactionFinanciereDto: CreateTransactionFinanciereDto,
+    @Body() dto: CreateTransactionFinanciereDto,
+    @CurrentUser() user: JwtPayload,
   ) {
-    return this.transactionFinanciereService.create(
-      createTransactionFinanciereDto,
-    );
+    return this.transactionFinanciereService.create(dto, user);
   }
 
   @Get()
-  findAll() {
-    return this.transactionFinanciereService.findAll();
+  @ApiOperation({ summary: 'Lister les paiements de l’établissement' })
+  findAll(
+    @CurrentUser() user: JwtPayload,
+    @Query('statut') statut?: StatutPaiement,
+  ) {
+    return this.transactionFinanciereService.findAll(user, statut);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.transactionFinanciereService.findOne(id);
+  @ApiOperation({ summary: 'Consulter une transaction' })
+  findOne(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.transactionFinanciereService.findOne(id, user);
+  }
+
+  @Post(':id/valider')
+  @Roles(RoleUtilisateur.DIRECTEUR, RoleUtilisateur.COMPTABLE)
+  @ApiOperation({ summary: 'Valider un paiement en attente' })
+  valider(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.transactionFinanciereService.valider(id, user);
+  }
+
+  @Post(':id/annuler')
+  @Roles(RoleUtilisateur.DIRECTEUR, RoleUtilisateur.COMPTABLE)
+  @ApiOperation({ summary: 'Annuler un paiement en attente' })
+  annuler(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.transactionFinanciereService.annuler(id, user);
   }
 
   @Patch(':id')
+  @ApiOperation({ summary: 'Modifier un paiement en attente' })
   update(
     @Param('id') id: string,
-    @Body() updateTransactionFinanciereDto: UpdateTransactionFinanciereDto,
+    @Body() dto: UpdateTransactionFinanciereDto,
+    @CurrentUser() user: JwtPayload,
   ) {
-    return this.transactionFinanciereService.update(
-      id,
-      updateTransactionFinanciereDto,
-    );
+    return this.transactionFinanciereService.update(id, dto, user);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.transactionFinanciereService.remove(id);
+  @Roles(RoleUtilisateur.DIRECTEUR, RoleUtilisateur.COMPTABLE)
+  @ApiOperation({ summary: 'Supprimer un paiement en attente' })
+  remove(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.transactionFinanciereService.remove(id, user);
   }
 }

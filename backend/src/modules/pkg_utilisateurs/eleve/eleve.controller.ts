@@ -60,11 +60,14 @@ export class EleveController {
   }
 
   @Post(':id/valider')
+  @Roles(RoleUtilisateur.DIRECTEUR, RoleUtilisateur.SECRETAIRE)
+  @ApiOperation({ summary: 'Valider une admission et affecter une classe' })
   validerInscription(
     @Param('id') id: string,
     @Body() dto: ValiderInscriptionDto,
+    @CurrentUser() user: JwtPayload,
   ) {
-    return this.eleveService.validerInscription(id, dto.classeId);
+    return this.eleveService.validerInscription(id, dto.classeId, user);
   }
 
   @Get(':id')
