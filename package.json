@@ -24,10 +24,13 @@
     "docker:down": "docker compose down",
     "frontend:dev": "cd frontend && npm run dev",
     "frontend:build": "cd frontend && npm run build",
-    "test": "jest",
-    "test:watch": "jest --watch",
-    "test:cov": "jest --coverage",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test": "npm run test --workspace=backend",
+    "test:watch": "npm run test:watch --workspace=backend",
+    "test:cov": "npm run test:cov --workspace=backend",
+    "test:e2e": "npm run test:e2e --workspace=backend",
+    "test:frontend": "npm run test --workspace=frontend",
+    "test:frontend:cov": "npm run test:cov --workspace=frontend",
+    "test:all": "npm run test && npm run test:e2e && npm run test:frontend"
   },
   "keywords": [
     "school-management",
