@@ -184,7 +184,7 @@ Légende :
 [x] Specs unitaires générées avec les modules NestJS (controller.spec.ts / service.spec.ts)
 [x] Tests unitaires des règles métier — moyennes, rang/mention, scopage pédagogique, scopage des clubs/discussions, validation/annulation de paiement et attribution de classe (227 tests)
 [x] Tests e2e des parcours clés : login → inscription → validation → paiement → bulletin — parcours complet sur PostgreSQL avec contrôles de rôles et nettoyage
-[ ] Tests frontend (composants + parcours) avec Vitest / React Testing Library
+[x] Tests frontend (composants + parcours) avec Vitest / React Testing Library — 31 tests (Login, MesClubs, DemandesActivites, Messagerie, api/socket), config jsdom + couverture v8
 [ ] Couverture de code minimale définie et vérifiée en CI
 [ ] CI GitHub Actions : install → lint → test → build backend + frontend
 [ ] Dockerfile backend et frontend optimisés (multi-stage), .dockerignore à jour
