@@ -183,7 +183,7 @@ Légende :
 
 [x] Specs unitaires générées avec les modules NestJS (controller.spec.ts / service.spec.ts)
 [x] Tests unitaires des règles métier — moyennes, rang/mention, scopage pédagogique, scopage des clubs/discussions, validation/annulation de paiement et attribution de classe (227 tests)
-[ ] Tests e2e des parcours clés : login → inscription → validation → paiement → bulletin
+[x] Tests e2e des parcours clés : login → inscription → validation → paiement → bulletin — parcours complet sur PostgreSQL avec contrôles de rôles et nettoyage
 [ ] Tests frontend (composants + parcours) avec Vitest / React Testing Library
 [ ] Couverture de code minimale définie et vérifiée en CI
 [ ] CI GitHub Actions : install → lint → test → build backend + frontend
