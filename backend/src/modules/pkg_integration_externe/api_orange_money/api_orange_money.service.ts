@@ -4,7 +4,7 @@ import { UpdateApiOrangeMoneyDto } from './dto/update-api_orange_money.dto';
 
 @Injectable()
 export class ApiOrangeMoneyService {
-  create(createApiOrangeMoneyDto: CreateApiOrangeMoneyDto) {
+  create(_dto: CreateApiOrangeMoneyDto) {
     return 'This action adds a new apiOrangeMoney';
   }
 
@@ -16,7 +16,7 @@ export class ApiOrangeMoneyService {
     return `This action returns a #${id} apiOrangeMoney`;
   }
 
-  update(id: number, updateApiOrangeMoneyDto: UpdateApiOrangeMoneyDto) {
+  update(id: number, _dto: UpdateApiOrangeMoneyDto) {
     return `This action updates a #${id} apiOrangeMoney`;
   }
 

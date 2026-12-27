@@ -30,7 +30,9 @@
     "test:e2e": "npm run test:e2e --workspace=backend",
     "test:frontend": "npm run test --workspace=frontend",
     "test:frontend:cov": "npm run test:cov --workspace=frontend",
-    "test:all": "npm run test && npm run test:e2e && npm run test:frontend"
+    "test:all": "npm run test && npm run test:e2e && npm run test:frontend",
+    "lint:all": "npm run lint:ci --workspace=backend && npm run lint --workspace=frontend",
+    "coverage:check": "npm run test:cov --workspace=backend && npm run test:cov --workspace=frontend"
   },
   "keywords": [
     "school-management",

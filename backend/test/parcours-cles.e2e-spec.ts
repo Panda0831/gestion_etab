@@ -21,7 +21,7 @@ describe('Parcours clés (e2e) : login → inscription → validation → paieme
   let niveauId: string;
   let classeId: string;
   let matiereId: string;
-  let utilisateurIds: string[] = [];
+  const utilisateurIds: string[] = [];
 
   let tokenDirecteur: string;
   let tokenComptable: string;

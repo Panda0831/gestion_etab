@@ -4,7 +4,7 @@ import { UpdateApiMvolaDto } from './dto/update-api_mvola.dto';
 
 @Injectable()
 export class ApiMvolaService {
-  create(createApiMvolaDto: CreateApiMvolaDto) {
+  create(_dto: CreateApiMvolaDto) {
     return 'This action adds a new apiMvola';
   }
 
@@ -16,7 +16,7 @@ export class ApiMvolaService {
     return `This action returns a #${id} apiMvola`;
   }
 
-  update(id: number, updateApiMvolaDto: UpdateApiMvolaDto) {
+  update(id: number, _dto: UpdateApiMvolaDto) {
     return `This action updates a #${id} apiMvola`;
   }
 

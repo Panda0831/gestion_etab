@@ -4,7 +4,7 @@ import { UpdateServiceEmailDto } from './dto/update-service_email.dto';
 
 @Injectable()
 export class ServiceEmailService {
-  create(createServiceEmailDto: CreateServiceEmailDto) {
+  create(_dto: CreateServiceEmailDto) {
     return 'This action adds a new serviceEmail';
   }
 
@@ -16,7 +16,7 @@ export class ServiceEmailService {
     return `This action returns a #${id} serviceEmail`;
   }
 
-  update(id: number, updateServiceEmailDto: UpdateServiceEmailDto) {
+  update(id: number, _dto: UpdateServiceEmailDto) {
     return `This action updates a #${id} serviceEmail`;
   }
 

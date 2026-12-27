@@ -288,7 +288,8 @@ describe('ClubEvenementService', () => {
   });
 
   it('utilise le créateur comme responsable par défaut', async () => {
-    const { responsableId: _omit, ...sansResponsable } = evenementDto;
+    const { responsableId, ...sansResponsable } = evenementDto;
+    expect(responsableId).toBeDefined();
     prisma.utilisateur.count.mockResolvedValue(2);
     await service.createEvenement(
       { ...sansResponsable, organisateurs: [{ utilisateurId: 'prof-2' }] },

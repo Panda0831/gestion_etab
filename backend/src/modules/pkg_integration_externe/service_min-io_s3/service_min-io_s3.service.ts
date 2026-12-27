@@ -4,7 +4,7 @@ import { UpdateServiceMinIoS3Dto } from './dto/update-service_min-io_s3.dto';
 
 @Injectable()
 export class ServiceMinIoS3Service {
-  create(createServiceMinIoS3Dto: CreateServiceMinIoS3Dto) {
+  create(_dto: CreateServiceMinIoS3Dto) {
     return 'This action adds a new serviceMinIoS3';
   }
 
@@ -16,7 +16,7 @@ export class ServiceMinIoS3Service {
     return `This action returns a #${id} serviceMinIoS3`;
   }
 
-  update(id: number, updateServiceMinIoS3Dto: UpdateServiceMinIoS3Dto) {
+  update(id: number, _dto: UpdateServiceMinIoS3Dto) {
     return `This action updates a #${id} serviceMinIoS3`;
   }
 
