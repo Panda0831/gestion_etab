@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  qualite:
+    name: Install → Lint → Tests & couverture → Build → E2E
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres123
+          POSTGRES_DB: gestion_etab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres123@localhost:5432/gestion_etab?schema=public
+      JWT_SECRET: ci-secret-key-change-me
+      JWT_EXPIRES_IN: 1h
+      NODE_ENV: test
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installation des dépendances
+        run: npm ci
+
+      - name: Client Prisma
+        run: npm run prisma:generate
+
+      - name: Lint backend et frontend
+        run: npm run lint:all
+
+      - name: Tests unitaires et couverture minimale (backend + frontend)
+        run: npm run coverage:check
+
+      - name: Migrations PostgreSQL
+        run: npx prisma migrate deploy
+
+      - name: Tests e2e des parcours clés
+        run: npm run test:e2e
+
+      - name: Build backend et frontend
+        run: |
+          npm run build --workspace=backend
+          npm run build --workspace=frontend
