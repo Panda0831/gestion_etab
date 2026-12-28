@@ -300,5 +300,12 @@ Un ancien processus Node tourne encore : vérifiez avec `ss -ltnp | grep -E '300
 **L'API renvoie `HTTP 429` (`Trop de requêtes effectuées, veuillez patienter avant de réessayer.`)**
 Le middleware `@nestjs/throttler` limite chaque IP et chaque route à 100 requêtes/minute en général, et 20 requêtes/minute sur `/auth/login`, `/auth/register` et `/auth/token`. Patientez le délai indiqué dans l'en-tête `Retry-After`, ou augmentez `THROTTLE_LIMIT` / `AUTH_THROTTLE_LIMIT` dans `.env` (notamment en développement ou en tests de charge).
 
+**Comprendre les réponses d'erreur JSON de l'API**
+Un filtre global (`GlobalHttpExceptionFilter`) renvoie toutes les erreurs HTTP au même format `{ statusCode, message, error, timestamp, path }` (schéma `ApiErrorResponseDto` dans Swagger `/api`), avec `message` en français (chaîne ou tableau de messages de validation).
+- `400` : champ DTO invalide (`message` est alors la liste des contraintes en français), JSON malformé (`Le corps de la requête JSON est malformé ou invalide.`), ou identifiant UUID mal formé dans l'URL (Prisma `P2023` traduit en 400).
+- `409` : doublon ou conflit (ex. email déjà utilisé, contrainte d'unicité `P2002` ou de clé étrangère `P2003`).
+- `413` : corps JSON supérieur à 100 ko (limite par défaut d'`express.json`) ou fichier dépassant la taille maximale autorisée.
+- `5xx` : le serveur renvoie volontairement un message générique sans détail technique ; consultez les journaux du backend (`docker compose logs backend` ou la console du serveur) pour la stack trace exacte.
+
 **Le client Prisma semble obsolète après modification de `schema.prisma`**
 Relancez `npm run prisma:generate` (et recompilez avec `npm run build:backend` si nécessaire).

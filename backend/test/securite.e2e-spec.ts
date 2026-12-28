@@ -124,8 +124,20 @@ describe('Middlewares de sécurité (e2e)', () => {
         .send({})
         .expect(429);
 
+      expect(Object.keys(blocked.body).sort()).toEqual([
+        'error',
+        'message',
+        'path',
+        'statusCode',
+        'timestamp',
+      ]);
       expect(blocked.body.statusCode).toBe(429);
       expect(blocked.body.message).toBe(THROTTLE_ERROR_MESSAGE);
+      expect(blocked.body.error).toBe('Too Many Requests');
+      expect(blocked.body.path).toBe('/auth/token');
+      expect(new Date(blocked.body.timestamp).toISOString()).toBe(
+        blocked.body.timestamp,
+      );
       expect(blocked.headers['retry-after']).toBeDefined();
 
       // Le compteur est isolé par route : une autre route reste accessible normalement

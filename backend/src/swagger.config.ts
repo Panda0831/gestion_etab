@@ -11,7 +11,7 @@ export function buildSwaggerConfig() {
     .setTitle('API Gestion Établissement')
     .setDescription(
       [
-        "# API REST — Système de gestion d’établissement scolaire",
+        '# API REST — Système de gestion d’établissement scolaire',
         '',
         '## Authentification',
         '1. Appeler `POST /auth/login` avec `email` et `motDePasse` (route publique).',
@@ -31,7 +31,9 @@ export function buildSwaggerConfig() {
         '',
         '## Format des réponses',
         '- Les champs `Decimal` Prisma (montants, notes, moyennes, coefficients) sont sérialisés en **chaînes** JSON (ex. `"15.50"`).',
-        '- Les erreurs suivent un format uniforme : `statusCode`, `message` (chaîne ou tableau), `error`, `timestamp`, `path`.',
+        '- Les erreurs sont normalisées par un filtre global (`ApiErrorResponseDto`) : `statusCode`, `message` (message ou liste de messages en français), `error` (libellé HTTP standard), `timestamp` (ISO 8601) et `path`.',
+        '- Codes HTTP cohérents : `400` (validation DTO, JSON malformé, identifiant invalide), `401` (jeton absent/invalide), `403` (rôle insuffisant), `404` (route ou ressource introuvable), `409` (conflit / doublon / contrainte), `413` (corps ou fichier trop volumineux), `415` (format non pris en charge), `422` (règle métier), `429` (débit dépassé, avec en-tête `Retry-After`) et `500` (erreur interne).',
+        '- Les erreurs techniques (Prisma, Multer, parsing JSON, `body-parser`) sont traduites en français ; les erreurs `5xx` renvoient un message générique sans détail interne (le détail est journalisé côté serveur).',
         '- La pagination (ex. `GET /eleve`) renvoie `{ data, total, page, limit, totalPages }`.',
         '',
         '## Temps réel',
@@ -52,28 +54,55 @@ export function buildSwaggerConfig() {
       'bearer',
     )
     .addServer('/', 'Serveur courant (même origine que cette page)')
-    .addServer('http://localhost:3000', 'Développement local (accès direct à l’API)')
+    .addServer(
+      'http://localhost:3000',
+      'Développement local (accès direct à l’API)',
+    )
     .addTag('Auth', 'Connexion, inscription et profil utilisateur')
-    .addTag('Dashboard', 'Indicateurs, activités récentes et événements à venir')
+    .addTag(
+      'Dashboard',
+      'Indicateurs, activités récentes et événements à venir',
+    )
     .addTag('Système', 'État et informations générales de l’API')
     .addTag('Utilisateurs', 'Comptes utilisateurs de l’établissement')
-    .addTag('Élèves', 'Inscriptions, admissions, dossiers élèves et suivi parent')
+    .addTag(
+      'Élèves',
+      'Inscriptions, admissions, dossiers élèves et suivi parent',
+    )
     .addTag('Parents', 'Profils des parents d’élèves')
     .addTag('Pointage', 'Présences et absences des enseignants')
     .addTag('Établissements', 'Paramètres généraux de l’établissement')
     .addTag('Niveaux scolaires', 'Niveaux d’enseignement (6ème, 5ème…)')
     .addTag('Classes', 'Classes et salles par niveau et année scolaire')
     .addTag('Matières', 'Matières enseignées et coefficients')
-    .addTag('Affectations professeur / matière', 'Affectations des enseignants par matière et classe')
-    .addTag('Emploi du temps', 'Créneaux hebdomadaires des classes et enseignants')
-    .addTag('Cours', 'Cours, chapitres et supports pédagogiques (fichiers MinIO)')
-    .addTag('Cours médias', 'Métadonnées des fichiers multimédias associés aux cours')
+    .addTag(
+      'Affectations professeur / matière',
+      'Affectations des enseignants par matière et classe',
+    )
+    .addTag(
+      'Emploi du temps',
+      'Créneaux hebdomadaires des classes et enseignants',
+    )
+    .addTag(
+      'Cours',
+      'Cours, chapitres et supports pédagogiques (fichiers MinIO)',
+    )
+    .addTag(
+      'Cours médias',
+      'Métadonnées des fichiers multimédias associés aux cours',
+    )
     .addTag('Évaluations', 'Devoirs, contrôles, examens et barèmes')
     .addTag('Notes', 'Saisie unitaire ou par lot des notes et appréciations')
     .addTag('Paramètres de notation', 'Modes de calcul et seuils de rattrapage')
-    .addTag('Bulletins', 'Génération, consultation, modification et export PDF des bulletins')
+    .addTag(
+      'Bulletins',
+      'Génération, consultation, modification et export PDF des bulletins',
+    )
     .addTag('Détails bulletin', 'Lignes de notes agrégées par bulletin')
-    .addTag('Transactions financières', 'Écolages, inscriptions et validation comptable')
+    .addTag(
+      'Transactions financières',
+      'Écolages, inscriptions et validation comptable',
+    )
     .addTag('MVola', 'Intégration paiement mobile MVola')
     .addTag('Orange Money', 'Intégration paiement mobile Orange Money')
     .addTag('Communications', 'Annonces et communications officielles')
@@ -81,7 +110,10 @@ export function buildSwaggerConfig() {
     .addTag('Membres de discussion', 'Participants d’une discussion')
     .addTag('Messages', 'Messages de la messagerie (avec pièces jointes)')
     .addTag('Clubs & Événements', 'Vie associative et événements scolaires')
-    .addTag('Agenda des activités', 'Activités planifiées dans les clubs et événements')
+    .addTag(
+      'Agenda des activités',
+      'Activités planifiées dans les clubs et événements',
+    )
     .addTag('Membres de clubs', 'Adhésions des membres aux clubs')
     .addTag('Organisateurs d’événements', 'Organisateurs d’événements')
     .addTag('Fournitures', 'Listes de fournitures scolaires par niveau')

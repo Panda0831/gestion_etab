@@ -12,6 +12,7 @@ Système complet de gestion d'établissement scolaire : administration, structur
 - [Sauvegardes et restauration](#sauvegardes-et-restauration)
 - [Sécurité HTTP](#sécurité-http)
 - [Rôles et contrôle d'accès](#rôles-et-contrôle-daccès)
+- [Gestion des erreurs](#gestion-des-erreurs)
 - [Principaux endpoints de l'API](#principaux-endpoints-de-lapi)
 - [Temps réel (Socket.io)](#temps-réel-socketio)
 - [Scripts npm](#scripts-npm)
@@ -223,6 +224,42 @@ Authentification par jeton **JWT Bearer** (`Authorization: Bearer <token>`). Tro
 
 Le scoping métier repose sur `@CurrentUser().etablissementId` : chaque utilisateur n'accède qu'aux données de son établissement.
 
+## Gestion des erreurs
+
+Toutes les erreurs HTTP de l'API (routes REST) passent par un filtre global enregistré via `APP_FILTER` (`GlobalHttpExceptionFilter` dans `backend/src/common/filters/http-exception.filter.ts`). Elles respectent le schéma OpenAPI `ApiErrorResponseDto` avec **exactement 5 champs** :
+
+```json
+{
+  "statusCode": 400,
+  "message": [
+    "L’adresse email doit être une adresse email valide",
+    "Le mot de passe ne doit pas être vide"
+  ],
+  "error": "Bad Request",
+  "timestamp": "2026-12-28T10:30:00.000Z",
+  "path": "/auth/login"
+}
+```
+
+- `message` est une **chaîne** (erreur métier ou technique traduite) ou un **tableau de chaînes dédupliquées** (erreurs de validation `class-validator`), toujours en **français**. Les messages métier explicites levés par les services (`ConflictException`, `NotFoundException`, `ForbiddenException`…) sont conservés.
+- `error` contient le libellé HTTP standard (`Bad Request`, `Unauthorized`, `Conflict`…). Ce contrat est aussi celui lu par le client frontend (`frontend/src/services/erreurs.ts`).
+- `path` reprend l'URL demandée (`originalUrl`) et `timestamp` est un horodatage ISO 8601.
+
+| Statut | Cas couverts |
+| --- | --- |
+| `400 Bad Request` | Validation DTO (`whitelist: true`, `transform: true`), corps JSON syntaxiquement invalide, paramètre d'URL mal encodé, erreur Prisma de format ou de valeur (`P2023`, `P2000`, `P2005`–`P2007`, `PrismaClientValidationError`), requête d'upload multipart invalide (Multer hors taille de fichier). |
+| `401 Unauthorized` | Jeton JWT absent (`Token manquant`), invalide ou expiré, identifiants de connexion incorrects. |
+| `403 Forbidden` | Rôle insuffisant (`RolesGuard`) ou action interdite par la politique métier. |
+| `404 Not Found` | Route inconnue (`La ressource demandée est introuvable (GET /…)`), ressource métier inexistante ou erreur Prisma `P2001` / `P2025`. |
+| `409 Conflict` | Doublon ou conflit métier (ex. email déjà inscrit), contraintes Prisma `P2002` (unicité), `P2003` (clé étrangère), `P2014` (relation requise) ou `P2034` (écriture concurrente). |
+| `413 Payload Too Large` | Corps JSON supérieur à la limite `body-parser` (100 ko par défaut) et fichiers dépassant la taille maximale (`MulterError` `LIMIT_FILE_SIZE`). |
+| `415 Unsupported Media Type` | Encodage ou charset du corps non pris en charge. |
+| `422 Unprocessable Entity` | Règles métier refusant des données syntaxiquement valides (`UnprocessableEntityException`). |
+| `429 Too Many Requests` | Limitation de débit `@nestjs/throttler` (message français + en-tête **`Retry-After`** conservé en secondes). |
+| `500 Internal Server Error` | Toute erreur non maîtrisée ou `5xx` : message générique `Une erreur interne est survenue. Veuillez réessayer plus tard.` |
+
+> **Sécurité des erreurs `5xx`** : le détail technique (stack trace, requêtes SQL, messages de connexion PostgreSQL, codes Prisma non mappés comme `P1001`) n'est **jamais** renvoyé au client ; il est uniquement journalisé côté serveur via `Logger.error`. Les erreurs renvoyées par `body-parser` ne divulguent pas non plus le contenu brut de la requête. Les contextes non HTTP (WebSocket `/messagerie`, RPC) ne sont pas affectés par la sérialisation HTTP : pour Socket.io, le filtre conserve le comportement natif `BaseWsExceptionFilter` (`emit('exception', …)`).
+
 ## Principaux endpoints de l'API
 
 L'API REST n'utilise **pas** de préfixe global `/api` (ce préfixe est réservé à Swagger). Toutes les routes ci-dessous sont à la racine du backend (`http://localhost:3000` en dev, domaine du reverse proxy en prod).
@@ -277,8 +314,8 @@ La messagerie instantanée et les notifications utilisent **Socket.io** sur le n
 
 ## Tests et couverture
 
-- **Backend unitaire** : `npm test` — suites Jest couvrant contrôleurs, services, gardes et logique métier.
-- **Backend e2e** : `npm run test:e2e` — nécessite PostgreSQL démarré et `DATABASE_URL` valide ; utilise des données préfixées `E2E-` / `e2e-` nettoyées après exécution.
+- **Backend unitaire** : `npm test` — suites Jest couvrant contrôleurs, services, gardes, filtre d'exception global (`http-exception.filter.spec.ts`) et logique métier.
+- **Backend e2e** : `npm run test:e2e` — nécessite PostgreSQL démarré et `DATABASE_URL` valide ; couvre les parcours clés, la sécurité HTTP (`securite.e2e-spec.ts`, dont le `429` et `Retry-After`) et la normalisation des erreurs (`erreurs.e2e-spec.ts` : 400/401/403/404/409/413, JSON malformé, `P2023`, format à 5 clés) ; utilise des données préfixées `E2E-` / `e2e-` nettoyées après exécution.
 - **Frontend** : `npm run test:frontend` — tests de composants, pages et hooks avec Vitest et Testing Library (seuils de couverture configurés).
 - **CI** : `.github/workflows/ci.yml` exécute le lint, les builds, les tests avec couverture (seuils globaux backend : statements 70 %, branches 60 %, fonctions 42 %, lignes 70 %) et les tests frontend.
 
@@ -299,7 +336,10 @@ Appliquez les migrations : `npx prisma migrate deploy --schema=prisma/schema.pri
 Arrêtez le processus qui occupe le port (`lsof -i :3000`) ou changez `PORT` (backend) / `--port` (frontend Vite).
 
 **Erreurs CORS depuis le frontend**
-En dev, CORS est ouvert. En production, définissez `CORS_ORIGIN` avec l'origine exacte du frontend (ex. `https://ecole.example.com`, sans `/` final). Si le frontend et l'API passent par le même domaine via le reverse proxy Nginx, laissez `VITE_API_URL` vide au build : les requêtes sont alors same-origin.
+En développement, CORS n'autorise que les origines Vite locales (`localhost` / `127.0.0.1` ports `5173` et `4173`) et `APP_URL` (modifiable via `CORS_ORIGIN`). En production, définissez `CORS_ORIGIN` avec l'origine exacte du frontend (ex. `https://ecole.example.com`, sans `/` final) ou `APP_URL`. Si le frontend et l'API passent par le même domaine via le reverse proxy Nginx, laissez `VITE_API_URL` vide au build : les requêtes sont alors same-origin.
+
+**`HTTP 400` (`Le corps de la requête JSON est malformé ou invalide.`) ou `HTTP 413`**
+Vérifiez que le corps envoyé est un JSON valide avec `Content-Type: application/json` (sans virgule finale ni guillemets simples). Un corps JSON de plus de 100 ko (limite par défaut de `express.json()`) renvoie `413 Payload Too Large` : pour les fichiers, utilisez l'envoi `multipart/form-data` prévu par l'endpoint concerné.
 
 **Uploads ou liens de fichiers MinIO inaccessibles depuis le navigateur**
 Le backend joint MinIO via `MINIO_ENDPOINT:9000` (nom interne Docker), mais le navigateur a besoin d'une URL publique : réglez `MINIO_PUBLIC_URL=http://localhost:9000/<bucket>` (et publiez le port `9000`). Sans `SMTP_HOST`, l'envoi d'emails est volontairement inactif (aucune erreur bloquante).
@@ -314,11 +354,12 @@ Le backend joint MinIO via `MINIO_ENDPOINT:9000` (nom interne Docker), mais le n
 ├── backend/                  # API NestJS
 │   ├── src/
 │   │   ├── modules/          # 9 packages métier (auth, utilisateurs, structure, pédagogie, finance, communication, clubs, services…)
+│   │   ├── common/           # Filtres d'erreurs (filters/), sécurité (security/), validation DTO (validation/), Swagger (swagger/)
 │   │   ├── prisma/           # Module et service Prisma
 │   │   ├── storage/          # Intégration MinIO / S3
-│   │   ├── app.module.ts     # Gardes globales JWT et rôles, imports des modules
-│   │   └── main.ts           # Bootstrap HTTP, ValidationPipe, CORS, Swagger
-│   ├── test/                 # Tests e2e (Jest + Supertest)
+│   │   ├── app.module.ts     # Gardes globales (throttler, JWT, rôles), filtre global d'erreurs (APP_FILTER), imports
+│   │   └── main.ts           # Bootstrap HTTP, ValidationPipe, sécurité HTTP (Helmet/CORS), Swagger
+│   ├── test/                 # Tests e2e (Jest + Supertest : parcours, sécurité, erreurs)
 │   └── Dockerfile            # Image multi-stage (builder / runner non-root)
 ├── frontend/                 # Application React + Vite
 │   ├── src/
