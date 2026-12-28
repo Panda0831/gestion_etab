@@ -89,6 +89,14 @@ Système complet de gestion d'établissement scolaire : administration, structur
    # ou en développement actif : npm run prisma:migrate
    ```
 
+   (Optionnel, recommandé sur une base vide) charger les données de référence et les 6 comptes de démonstration :
+
+   ```bash
+   npm run db:seed
+   # Comptes : directeur@demo.edugest.mg, professeur@demo.edugest.mg, eleve@demo.edugest.mg, etc.
+   # Mot de passe initial : EduGest@2026 (détails dans install.md)
+   ```
+
 3. Lancer l'API NestJS (rechargement à chaud sur `http://localhost:3000`, Swagger sur `http://localhost:3000/api`) :
 
    ```bash
@@ -221,29 +229,28 @@ La messagerie instantanée et les notifications utilisent **Socket.io** sur le n
 
 ## Scripts npm
 
-À exécuter depuis la **racine** du dépôt (sauf mention contraire) :
+À exécuter depuis la **racine** du dépôt. Les scripts utilitaires sont documentés en détail dans **[install.md](install.md#8-référence-complète-des-scripts-npm)**.
 
-| Commande | Description |
+| Commande racine | Équivalent / description |
 | --- | --- |
-| `npm run start:dev --workspace=backend` | Lance l'API NestJS en mode watch (port 3000) |
-| `npm run build --workspace=backend` | Compile le backend dans `backend/dist` |
-| `npm run start:prod --workspace=backend` | Lance le build compilé `backend/dist/main.js` |
-| `npm run dev --workspace=frontend` | Lance le serveur Vite du frontend (port 5173) |
-| `npm run build --workspace=frontend` | Génère le build statique dans `frontend/dist` |
+| `npm run start` / `npm run start:dev` | Démarre l'API NestJS (simple / mode watch, port 3000, Swagger `/api`) — délègue à `backend` |
+| `npm run build` / `npm run build:backend` / `npm run build:frontend` | Compile le backend **et** le frontend / backend seul / frontend seul |
+| `npm run start:prod` | Lance `backend/dist/main.js` (après `npm run build:backend`) |
+| `npm run frontend:dev` | Lance Vite (`npm run dev --workspace=frontend`, port 5173) |
+| `npm run lint` / `npm run lint:all` | ESLint backend (`lint:ci`) + oxlint frontend |
+| `npm run format` / `npm run format:check` | Formate / vérifie le formatage Prettier (backend + `prisma`) |
 | `npm run prisma:generate` | Génère Prisma Client |
-| `npm run prisma:migrate` | Crée et applique une migration en développement |
-| `npm run prisma:studio` | Ouvre Prisma Studio (interface BDD) |
-| `npm run db:backup` | Sauvegarde compressée de PostgreSQL (`scripts/backup-db.sh`) |
-| `npm run db:restore` | Restauration d'une archive PostgreSQL (`scripts/restore-db.sh`, `--yes` requis hors terminal) |
+| `npm run prisma:migrate` / `npm run prisma:migrate:deploy` | `prisma migrate dev` / `prisma migrate deploy` sur `prisma/schema.prisma` |
+| `npm run prisma:db:push` / `npm run prisma:studio` | `prisma db push` / interface Prisma Studio |
+| `npm run db:seed` (ou `npm run prisma:seed`) | Seed de référence et de démonstration idempotent (`prisma/seed.ts`) |
+| `npm run db:backup` / `npm run db:restore` | Sauvegarde / restauration compressée de PostgreSQL (voir `docs/sauvegardes.md`) |
 | `npm run docker:up` / `npm run docker:down` | Démarre / arrête `docker-compose.yml` |
-| `npm test` | Tests unitaires backend (Jest) |
-| `npm run test:cov` | Couverture backend avec seuils bloquants |
+| `npm run docker:prod:up` / `npm run docker:prod:down` | Stack `docker-compose.prod.yml` complète (avec profil `backup`) |
+| `npm test` / `npm run test:cov` | Tests unitaires backend / couverture backend |
 | `npm run test:e2e` | Tests end-to-end backend sur PostgreSQL réel |
-| `npm run test:frontend` | Tests frontend (Vitest + Testing Library) |
-| `npm run test:frontend:cov` | Couverture frontend |
+| `npm run test:frontend` / `npm run test:frontend:cov` | Tests frontend Vitest / couverture frontend |
 | `npm run test:all` | Enchaîne tests unitaires backend, e2e et frontend |
-| `npm run coverage:check` | Vérifie les seuils de couverture backend et frontend |
-| `npm run lint:all` | Vérifie ESLint (backend `--quiet` et frontend) |
+| `npm run coverage:check` | Vérifie les seuils de couverture backend et frontend (CI) |
 
 ## Tests et couverture
 
@@ -309,6 +316,7 @@ Le backend joint MinIO via `MINIO_ENDPOINT:9000` (nom interne Docker), mais le n
 │   └── restore-db.sh         # Restauration PostgreSQL transactionnelle sécurisée
 ├── prisma/
 │   ├── schema.prisma         # Modèle de données (modèles, enums, index)
+│   ├── seed.ts               # Seed de référence et comptes de démonstration (idempotent)
 │   └── migrations/           # Migrations SQL versionnées
 ├── docker-compose.yml        # Stack de développement
 ├── docker-compose.prod.yml   # Stack de production (avec reverse proxy)
