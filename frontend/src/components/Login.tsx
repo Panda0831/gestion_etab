@@ -153,7 +153,7 @@ function Login({ onLoginSuccess, onLogout, currentUser }: LoginProps) {
               <FadeIn delay={0.3}>
                 <div className="profile-details">
                   <div className="detail-row">
-                    <span className="detail-label">Email</span>
+                    <span className="detail-label">Adresse email</span>
                     <span className="detail-value">{currentUser.email}</span>
                   </div>
                   {currentUser.etablissement && (
@@ -219,7 +219,7 @@ function Login({ onLoginSuccess, onLogout, currentUser }: LoginProps) {
                 <AnimatedInput
                   id="login-email"
                   type="email"
-                  placeholder="Adresse Email"
+                  placeholder="Adresse email"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   required

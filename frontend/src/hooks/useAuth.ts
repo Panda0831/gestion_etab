@@ -1,5 +1,9 @@
 import { useState, useEffect } from "react";
 import { Etablissement, LoginPayload, RegisterPayload } from "../types/auth";
+import {
+  erreurDepuisReponseHttp,
+  normaliserErreurAffichee,
+} from "../services/erreurs";
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:3000";
 
@@ -32,7 +36,7 @@ export function useAuth(onLoginSuccess: (token: string) => void): UseAuthReturn 
         setEtablissements(data || []);
       }
     } catch (err) {
-      console.log("Unable to connect to NestJS.", err);
+      console.warn("Impossible de contacter l’API pour charger les établissements :", err);
     }
   };
 
@@ -49,8 +53,8 @@ export function useAuth(onLoginSuccess: (token: string) => void): UseAuthReturn 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) throw await erreurDepuisReponseHttp(res, "Échec de la connexion. Vérifiez vos identifiants.");
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Échec de la connexion");
 
       setSuccess("Connexion réussie !");
       localStorage.setItem("token", data.accessToken);
@@ -58,7 +62,7 @@ export function useAuth(onLoginSuccess: (token: string) => void): UseAuthReturn 
       onLoginSuccess(data.accessToken);
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Serveur injoignable.");
+      setError(normaliserErreurAffichee(err, "Serveur injoignable. Veuillez réessayer."));
       return false;
     } finally {
       setLoading(false);
@@ -86,13 +90,13 @@ export function useAuth(onLoginSuccess: (token: string) => void): UseAuthReturn 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Échec de l'inscription");
+      if (!res.ok) throw await erreurDepuisReponseHttp(res, "Échec de l’inscription. Vérifiez les informations saisies.");
+      await res.json();
 
       setSuccess("Inscription réussie ! Vous pouvez maintenant vous connecter.");
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Serveur injoignable.");
+      setError(normaliserErreurAffichee(err, "Serveur injoignable. Veuillez réessayer."));
       return false;
     } finally {
       setLoading(false);

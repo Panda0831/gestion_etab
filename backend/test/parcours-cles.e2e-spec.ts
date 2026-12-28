@@ -1,4 +1,5 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { buildValidationPipe } from '../src/common/validation/validation-messages';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -71,7 +72,7 @@ describe('Parcours clés (e2e) : login → inscription → validation → paieme
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app.useGlobalPipes(buildValidationPipe());
     await app.init();
 
     prisma = app.get(PrismaService);

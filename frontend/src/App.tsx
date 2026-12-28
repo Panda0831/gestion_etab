@@ -204,7 +204,7 @@ function App() {
         localStorage.removeItem("token");
       }
     } catch (err) {
-      console.error("Error fetching profile:", err);
+      console.error("Erreur lors de la récupération du profil utilisateur :", err);
     }
   };
 

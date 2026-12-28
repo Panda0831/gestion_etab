@@ -34,7 +34,7 @@ describe("Login (parcours de connexion)", () => {
   it("affiche le formulaire et les informations de marque", () => {
     renderLogin();
     expect(screen.getByRole("heading", { name: /Espace de Connexion/i })).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Adresse Email")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Adresse email")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Mot de passe")).toHaveAttribute("type", "password");
     expect(screen.getByRole("button", { name: "Se connecter" })).toBeEnabled();
   });
@@ -70,7 +70,7 @@ describe("Login (parcours de connexion)", () => {
     });
 
     renderLogin({ onLoginSuccess });
-    await user.type(screen.getByPlaceholderText("Adresse Email"), directeur.email);
+    await user.type(screen.getByPlaceholderText("Adresse email"), directeur.email);
     await user.type(screen.getByPlaceholderText("Mot de passe"), "secret123");
     await user.click(screen.getByRole("button", { name: "Se connecter" }));
 
@@ -90,7 +90,7 @@ describe("Login (parcours de connexion)", () => {
     );
 
     renderLogin({ onLoginSuccess });
-    await user.type(screen.getByPlaceholderText("Adresse Email"), directeur.email);
+    await user.type(screen.getByPlaceholderText("Adresse email"), directeur.email);
     await user.type(screen.getByPlaceholderText("Mot de passe"), "mauvais");
     await user.click(screen.getByRole("button", { name: "Se connecter" }));
 
@@ -117,5 +117,42 @@ describe("Login (parcours de connexion)", () => {
     expect(screen.getByText("Lycée Test")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Se déconnecter" }));
     expect(onLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it("affiche un message français lorsque le réseau est indisponible", async () => {
+    const user = userEvent.setup();
+    mockFetch((url) => {
+      if (url.endsWith("/etablissement")) return jsonResponse([]);
+      throw new TypeError("Failed to fetch");
+    });
+
+    renderLogin();
+    await user.type(screen.getByPlaceholderText("Adresse email"), directeur.email);
+    await user.type(screen.getByPlaceholderText("Mot de passe"), "secret123");
+    await user.click(screen.getByRole("button", { name: "Se connecter" }));
+
+    expect(await screen.findByText(/Impossible de contacter le serveur/)).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to fetch/i)).not.toBeInTheDocument();
+  });
+
+  it("affiche en français la liste des erreurs de validation renvoyées par l'API", async () => {
+    const user = userEvent.setup();
+    mockFetch((url) =>
+      url.endsWith("/etablissement")
+        ? jsonResponse([])
+        : jsonResponse(
+            { message: ["L’adresse email doit être une adresse email valide", "Le mot de passe ne doit pas être vide"], error: "Bad Request", statusCode: 400 },
+            400,
+          ),
+    );
+
+    renderLogin();
+    await user.type(screen.getByPlaceholderText("Adresse email"), "invalide@exemple.mg");
+    await user.type(screen.getByPlaceholderText("Mot de passe"), "x");
+    await user.click(screen.getByRole("button", { name: "Se connecter" }));
+
+    expect(
+      await screen.findByText(/L’adresse email doit être une adresse email valide/),
+    ).toBeInTheDocument();
   });
 });

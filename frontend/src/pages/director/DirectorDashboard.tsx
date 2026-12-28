@@ -1474,7 +1474,7 @@ export default function DirectorDashboard({
                           />
                         </div>
                         <div className="form-field">
-                          <label>Email professionnel</label>
+                          <label>Adresse email professionnelle</label>
                           <input
                             type="email"
                             value={newStaff.email}
@@ -1624,7 +1624,7 @@ export default function DirectorDashboard({
                               {selectedAdmission.parentNom}
                             </p>
                             <p>
-                              <strong>Email :</strong> {selectedAdmission.email}
+                              <strong>Adresse email :</strong> {selectedAdmission.email}
                             </p>
                             <p>
                               <strong>Téléphone :</strong>{" "}
@@ -1765,7 +1765,7 @@ export default function DirectorDashboard({
                         />
                       </div>
                       <div className="form-field">
-                        <label>Email de contact</label>
+                        <label>Adresse email de contact</label>
                         <input
                           type="email"
                           value={etabForm.email}

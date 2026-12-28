@@ -192,7 +192,7 @@ Légende :
 [x] Variables d'environnement documentées (.env.example complet, .env ignoré par Git)
 [x] README principal : installation, démarrage, rôles, endpoints, dépannage
 [x] Documentation API (Swagger) avec exemples et schémas de réponse
-[ ] Internationalisation : interface intégralement en français (messages d'erreur inclus)
+[x] Internationalisation : interface intégralement en français (messages d'erreur inclus)
 [ ] Responsive design vérifié (mobile / tablette / desktop) sur tous les espaces
 [ ] Accessibilité de base (labels, contrastes, navigation clavier)
 [ ] Sauvegardes PostgreSQL automatisées + procédure de restauration documentée

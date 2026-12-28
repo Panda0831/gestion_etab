@@ -499,7 +499,7 @@ function Inscription() {
                 <AnimatedInput
                   id="staff-email"
                   type="email"
-                  placeholder="Adresse Email"
+                  placeholder="Adresse email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -651,7 +651,7 @@ function Inscription() {
                     <AnimatedInput
                       id="parent-email"
                       type="email"
-                      placeholder="Adresse Email du Parent"
+                      placeholder="Adresse email du Parent"
                       value={parentEmail}
                       onChange={(e) => setParentEmail(e.target.value)}
                       required

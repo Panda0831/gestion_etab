@@ -198,8 +198,11 @@ export default function Configuration({ user }: ConfigurationProps) {
         setNewLevel({ nom: "", cycle: "", ordre: 1 });
         setSuccess("Niveau ajouté avec succès.");
       } else {
-        const errData = await res.json();
-        setError(errData.message || "Erreur lors de la création du niveau.");
+        const errData = await res.json().catch(() => null);
+        const detail = Array.isArray(errData?.message)
+          ? errData.message.join(" • ")
+          : errData?.message;
+        setError(detail || "Erreur lors de la création du niveau.");
       }
     } catch {
       setError("Erreur de connexion.");

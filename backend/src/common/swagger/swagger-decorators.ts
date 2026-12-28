@@ -63,7 +63,7 @@ export function ApiErreursCrud(options?: {
           example: {
             statusCode: 400,
             message: [
-              'email must be an email',
+              'L’adresse email doit être une adresse email valide',
               'Le montant doit être strictement positif',
             ],
             error: 'Bad Request',

@@ -1,4 +1,25 @@
+import {
+  erreurDepuisReponseHttp,
+  lireJsonOuNull,
+  MESSAGE_RESEAU_FR,
+} from "./erreurs";
+
 export const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:3000";
+
+export {
+  MESSAGE_RESEAU_FR,
+  extraireMessageDepuisReponse,
+  normaliserErreurAffichee,
+  traduireMessageTechnique,
+} from "./erreurs";
+
+async function fetchEnFrancais(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new Error(MESSAGE_RESEAU_FR);
+  }
+}
 
 async function request<TResponse>(
   method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
@@ -14,20 +35,18 @@ async function request<TResponse>(
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_URL}${endpoint}`, {
+  const res = await fetchEnFrancais(`${API_URL}${endpoint}`, {
     method,
     headers,
     body: payload !== undefined ? JSON.stringify(payload) : undefined,
   });
 
-  const data = await res.json();
-
   if (!res.ok) {
     if (res.status === 401) localStorage.removeItem("token");
-    throw new Error(data.message || `Erreur ${res.status}`);
+    throw await erreurDepuisReponseHttp(res);
   }
 
-  return data as TResponse;
+  return (await lireJsonOuNull<TResponse>(res)) as TResponse;
 }
 
 export const get = <T>(endpoint: string, requiresAuth = true) =>
@@ -43,18 +62,17 @@ export async function upload<TResponse>(endpoint: string, formData: FormData): P
   const token = localStorage.getItem("token");
   if (!token) throw new Error("Authentification requise. Veuillez vous connecter.");
 
-  const res = await fetch(`${API_URL}${endpoint}`, {
+  const res = await fetchEnFrancais(`${API_URL}${endpoint}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
     body: formData,
   });
 
-  const data = await res.json();
   if (!res.ok) {
     if (res.status === 401) localStorage.removeItem("token");
-    throw new Error(Array.isArray(data.message) ? data.message.join(", ") : data.message || `Erreur ${res.status}`);
+    throw await erreurDepuisReponseHttp(res);
   }
-  return data as TResponse;
+  return (await lireJsonOuNull<TResponse>(res)) as TResponse;
 }
 
 export async function del<TResponse>(endpoint: string, requiresAuth: boolean = true): Promise<TResponse> {
@@ -64,11 +82,10 @@ export async function del<TResponse>(endpoint: string, requiresAuth: boolean = t
     if (!token) throw new Error("Authentification requise. Veuillez vous connecter.");
     headers["Authorization"] = `Bearer ${token}`;
   }
-  const res = await fetch(`${API_URL}${endpoint}`, { method: "DELETE", headers });
-  const data = res.status === 204 ? null : await res.json();
+  const res = await fetchEnFrancais(`${API_URL}${endpoint}`, { method: "DELETE", headers });
   if (!res.ok) {
     if (res.status === 401) localStorage.removeItem("token");
-    throw new Error(data?.message || `Erreur ${res.status}`);
+    throw await erreurDepuisReponseHttp(res);
   }
-  return data as TResponse;
+  return (await lireJsonOuNull<TResponse>(res)) as TResponse;
 }

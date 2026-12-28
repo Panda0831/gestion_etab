@@ -1,8 +1,7 @@
-import { del, get, post } from "./api";
+import { API_URL, del, get, post } from "./api";
+import { MESSAGE_RESEAU_FR, erreurDepuisReponseHttp } from "./erreurs";
 import { Bulletin, GenererBulletinsPayload } from "../types/bulletin";
 import { Classe } from "../types/structure";
-
-const API_URL = "http://localhost:3000";
 
 export const getBulletins = (): Promise<Bulletin[]> => get<Bulletin[]>("/bulletin");
 
@@ -27,14 +26,23 @@ export const downloadBulletinPdf = async (
   filename: string,
 ): Promise<void> => {
   const token = localStorage.getItem("token");
-  if (!token) throw new Error("Authentification requise.");
+  if (!token) throw new Error("Authentification requise. Veuillez vous connecter.");
 
-  const res = await fetch(`${API_URL}/bulletin/${id}/pdf`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/bulletin/${id}/pdf`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new Error(MESSAGE_RESEAU_FR);
+  }
+
   if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.message || `Erreur ${res.status}`);
+    if (res.status === 401) localStorage.removeItem("token");
+    throw await erreurDepuisReponseHttp(
+      res,
+      "Impossible de télécharger le bulletin PDF.",
+    );
   }
 
   const blob = await res.blob();
