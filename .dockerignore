@@ -1,4 +1,32 @@
+# Dépendances et artefacts compilés (reconstruits dans l'image)
 node_modules
+**/node_modules
 dist
+**/dist
+build
+**/build
+coverage
+**/coverage
+
+# Git, CI et environnement local (secrets)
 .git
+.gitignore
+.github
 .env
+.env.*
+!.env.example
+
+# Éditeurs, OS et caches
+.vscode
+.idea
+.DS_Store
+*.log
+.npm
+
+# Documentation binaire lourde et sauvegardes SQL locales
+docs/**/*.docx
+docs/**/*.png
+docs/**/*.jpg
+docs/**/*.drawio
+backups
+*.sql

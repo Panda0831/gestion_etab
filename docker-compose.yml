@@ -42,6 +42,8 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+      # Le mode développement utilise le code monté en volume et ts-node (start:dev).
+      target: builder
 
     container_name: gestion_etab_backend
     restart: always
