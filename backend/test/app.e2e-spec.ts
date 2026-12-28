@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { buildValidationPipe } from '../src/common/validation/validation-messages';
+import { configureSecuriteHttp } from '../src/common/security/security-config';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -14,6 +15,7 @@ describe('AppController (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    configureSecuriteHttp(app);
     app.useGlobalPipes(buildValidationPipe());
     await app.init();
   });
@@ -25,7 +27,11 @@ describe('AppController (e2e)', () => {
   it('/auth/login (POST) -> 400 avec messages de validation intégralement en français', async () => {
     const res = await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ email: 'pas-une-adresse', motDePasse: '', etablissementId: 'abc' })
+      .send({
+        email: 'pas-une-adresse',
+        motDePasse: '',
+        etablissementId: 'abc',
+      })
       .expect(400);
 
     const messages: string[] = Array.isArray(res.body.message)

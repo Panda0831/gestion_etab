@@ -10,6 +10,7 @@ Système complet de gestion d'établissement scolaire : administration, structur
 - [Démarrage en développement](#démarrage-en-développement)
 - [Déploiement Docker de production](#déploiement-docker-de-production)
 - [Sauvegardes et restauration](#sauvegardes-et-restauration)
+- [Sécurité HTTP](#sécurité-http)
 - [Rôles et contrôle d'accès](#rôles-et-contrôle-daccès)
 - [Principaux endpoints de l'API](#principaux-endpoints-de-lapi)
 - [Temps réel (Socket.io)](#temps-réel-socketio)
@@ -68,7 +69,10 @@ Système complet de gestion d'établissement scolaire : administration, structur
 | `APP_URL` | URL publique du frontend (liens dans les emails) | `http://localhost:5173` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Envoi d'emails (optionnel : sans `SMTP_HOST`, seules les notifications temps réel partent) | non défini |
 | `VITE_API_URL` | URL de l'API côté frontend (build Vite) | `http://localhost:3000` (`""` en prod derrière le reverse proxy) |
-| `CORS_ORIGIN` | Origines autorisées en production (séparées par des virgules) | vide |
+| `CORS_ORIGIN` | Origines cross-origin autorisées (séparées par des virgules) | vide (dev : ports Vite `5173`/`4173` ; prod : `APP_URL`) |
+| `TRUST_PROXY` | Confiance Express envers les proxys (`req.ip` derrière Nginx) | `1` en prod, `false` sinon (auto) |
+| `THROTTLE_TTL_MS` / `THROTTLE_LIMIT` | Fenêtre et limite de requêtes par IP et par route | `60000` ms / `100` |
+| `AUTH_THROTTLE_TTL_MS` / `AUTH_THROTTLE_LIMIT` | Fenêtre et limite renforcée sur `/auth/login`, `/auth/register`, `/auth/token` | `60000` ms / `20` |
 | `HTTP_PORT` | Port public exposé par le reverse proxy Nginx (prod) | `80` |
 
 ## Démarrage en développement
@@ -183,11 +187,30 @@ docker compose -f docker-compose.prod.yml --profile backup up -d
 
 La procédure complète — restauration de secours pas à pas avec arrêt/reprise des services, vérifications post-restauration, restauration sur serveur neuf ou base jetable, copie hors site et sauvegarde MinIO — est documentée dans **[docs/sauvegardes.md](docs/sauvegardes.md)**.
 
+## Sécurité HTTP
+
+L'API applique trois protections complémentaires (configurées dans `backend/src/common/security/`) :
+
+1. **En-têtes de sécurité Helmet** : `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Strict-Transport-Security` en production et une **Content-Security-Policy** compatible avec l'interface Swagger (`/api`). L'en-tête `X-Powered-By` est masqué.
+2. **CORS par environnement** (`buildCorsOptions`) :
+   - `CORS_ORIGIN` renseigné (liste séparée par des virgules) → ces origines uniquement, avec `credentials: true` (`CORS_ORIGIN=*` autorise tout sans credentials) ;
+   - sinon en développement (`NODE_ENV` ≠ `production`) → origines Vite locales (`localhost` et `127.0.0.1` ports `5173` et `4173`) plus `APP_URL` ;
+   - sinon en production → `APP_URL` uniquement ; si `APP_URL` est aussi vide, aucune origine cross-origin n'est autorisée (accès en même origine via le reverse proxy).
+   - Les mêmes règles CORS s'appliquent au gateway **Socket.io** `/messagerie`.
+3. **Limitation de débit (`helmet` + `@nestjs/throttler`)** : le `ThrottlerGuard` global est exécuté **avant** `JwtAuthGuard` et `RolesGuard`. Les compteurs sont en mémoire, isolés **par IP et par route**. Les connexions WebSocket (`@SubscribeMessage`) sont ignorées par le throttler HTTP.
+   - Limite générale : `THROTTLE_LIMIT` requêtes (100 par défaut) par `THROTTLE_TTL_MS` (60 000 ms).
+   - Limite renforcée anti force-brute via `@Throttle` sur `POST /auth/login`, `POST /auth/register` et `POST /auth/token` : `AUTH_THROTTLE_LIMIT` requêtes (20 par défaut) par `AUTH_THROTTLE_TTL_MS` (60 000 ms).
+   - Au dépassement : **HTTP 429** avec le message français `Trop de requêtes effectuées, veuillez patienter avant de réessayer.` et l'en-tête `Retry-After`.
+   - En production derrière le reverse proxy Nginx, `TRUST_PROXY=1` permet à Express de lire l'IP réelle du client depuis `X-Forwarded-For` afin de limiter chaque client individuellement (et non l'IP du proxy).
+
+> **Production** : pensez à définir `CORS_ORIGIN` (ex. `https://ecole.exemple.mg,https://portail.exemple.mg`) ou `APP_URL` dans `.env` selon votre domaine public, et ne laissez pas `CORS_ORIGIN=*` si vous utilisez des cookies.
+
 ## Rôles et contrôle d'accès
 
-Authentification par jeton **JWT Bearer** (`Authorization: Bearer <token>`). Deux gardes globales (`APP_GUARD`) protègent l'API :
-1. `JwtAuthGuard` vérifie le jeton sauf sur les routes marquées `@Public()` (`POST /auth/login`, `POST /auth/register`, `POST /auth/token`, `GET /etablissement`, `GET /classe`, etc.).
-2. `RolesGuard` applique les restrictions `@Roles(...)` par rôle (`RoleUtilisateur`).
+Authentification par jeton **JWT Bearer** (`Authorization: Bearer <token>`). Trois gardes globales (`APP_GUARD`) protègent l'API, dans cet ordre :
+1. `ThrottlerGuard` limite le débit des requêtes par IP (voir [Sécurité HTTP](#sécurité-http)).
+2. `JwtAuthGuard` vérifie le jeton sauf sur les routes marquées `@Public()` (`POST /auth/login`, `POST /auth/register`, `POST /auth/token`, `GET /etablissement`, `GET /classe`, etc.).
+3. `RolesGuard` applique les restrictions `@Roles(...)` par rôle (`RoleUtilisateur`).
 
 | Rôle (`role` dans le JWT) | Profil et périmètre principal |
 | --- | --- |

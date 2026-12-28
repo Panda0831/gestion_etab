@@ -60,7 +60,10 @@ Variables essentielles à vérifier dans `.env` :
 | `MINIO_ENDPOINT` / `MINIO_PORT` | `localhost` / `9000` | MinIO (supports de cours S3) |
 | `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` | `minioadmin` / `minioadmin123` | Identifiants MinIO |
 | `MINIO_BUCKET` / `MINIO_PUBLIC_URL` | `cours` / `http://localhost:9000/cours` | Bucket et URL publique des fichiers |
-
+| `CORS_ORIGIN` | (vide → origines Vite dev ; `APP_URL` en prod) | Origines cross-origin autorisées, séparées par des virgules |
+| `THROTTLE_LIMIT` / `THROTTLE_TTL_MS` | `100` / `60000` | Rate limiting général par IP et par route (requêtes / fenêtre en ms) |
+| `AUTH_THROTTLE_LIMIT` / `AUTH_THROTTLE_TTL_MS` | `20` / `60000` | Rate limiting renforcé sur `/auth/login`, `/auth/register`, `/auth/token` |
+| `TRUST_PROXY` | (auto : `1` en prod, `false` sinon) | Proxys de confiance Express (`req.ip` réel derrière le reverse proxy) |
 Générer un `JWT_SECRET` robuste en une ligne :
 
 ```bash
@@ -293,6 +296,9 @@ N'éditez pas un fichier de migration déjà appliqué ailleurs. Utilisez `npm r
 
 **Port `3000` ou `5173` déjà utilisé**
 Un ancien processus Node tourne encore : vérifiez avec `ss -ltnp | grep -E '3000|5173'` et arrêtez-le.
+
+**L'API renvoie `HTTP 429` (`Trop de requêtes effectuées, veuillez patienter avant de réessayer.`)**
+Le middleware `@nestjs/throttler` limite chaque IP et chaque route à 100 requêtes/minute en général, et 20 requêtes/minute sur `/auth/login`, `/auth/register` et `/auth/token`. Patientez le délai indiqué dans l'en-tête `Retry-After`, ou augmentez `THROTTLE_LIMIT` / `AUTH_THROTTLE_LIMIT` dans `.env` (notamment en développement ou en tests de charge).
 
 **Le client Prisma semble obsolète après modification de `schema.prisma`**
 Relancez `npm run prisma:generate` (et recompilez avec `npm run build:backend` si nécessaire).

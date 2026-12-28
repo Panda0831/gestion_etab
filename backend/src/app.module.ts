@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { buildThrottlerModuleOptions } from './common/security/security-config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -21,6 +23,15 @@ import { RolesGuard } from './modules/pkg_auth/guards/roles.guard';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ThrottlerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        buildThrottlerModuleOptions({
+          THROTTLE_TTL_MS: config.get<string>('THROTTLE_TTL_MS'),
+          THROTTLE_LIMIT: config.get<string>('THROTTLE_LIMIT'),
+        }),
+    }),
     PrismaModule,
     PkgAuthModule,
     PkgDashboardModule,
@@ -36,6 +47,10 @@ import { RolesGuard } from './modules/pkg_auth/guards/roles.guard';
   controllers: [AppController],
   providers: [
     AppService,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,

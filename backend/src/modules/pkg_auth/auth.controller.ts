@@ -1,10 +1,13 @@
+import 'dotenv/config';
 import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiConflictResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
@@ -13,6 +16,7 @@ import { Public } from './decorators/public.decorator';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ApiErrorResponseDto } from '../../common/swagger/api-error-response.dto';
+import { buildAuthThrottleOptions } from '../../common/security/security-config';
 import {
   AuthReponseDto,
   UtilisateurReponseDto,
@@ -23,6 +27,7 @@ import {
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Throttle(buildAuthThrottleOptions())
   @Public()
   @Post('register')
   @ApiOperation({
@@ -30,15 +35,23 @@ export class AuthController {
     description:
       'Inscription publique. Le mot de passe est haché avant enregistrement ; la réponse contient le jeton JWT et l’utilisateur (sans mot de passe).',
   })
-  @ApiOkResponse({ description: 'Compte créé et authentifié', type: AuthReponseDto })
+  @ApiOkResponse({
+    description: 'Compte créé et authentifié',
+    type: AuthReponseDto,
+  })
   @ApiConflictResponse({
     type: ApiErrorResponseDto,
     description: 'Un compte avec cet email existe déjà dans cet établissement',
+  })
+  @ApiTooManyRequestsResponse({
+    type: ApiErrorResponseDto,
+    description: 'Trop de tentatives d’inscription depuis cette adresse IP',
   })
   register(@Body() registerDto: RegisterDto) {
     return this.authService.register(registerDto);
   }
 
+  @Throttle(buildAuthThrottleOptions())
   @Public()
   @Post('login')
   @ApiOperation({
@@ -46,7 +59,10 @@ export class AuthController {
     description:
       '`etablissementId` est requis si l’adresse email est utilisée dans plusieurs établissements.',
   })
-  @ApiOkResponse({ description: 'Authentification réussie', type: AuthReponseDto })
+  @ApiOkResponse({
+    description: 'Authentification réussie',
+    type: AuthReponseDto,
+  })
   @ApiUnauthorizedResponse({
     type: ApiErrorResponseDto,
     description: 'Identifiants invalides ou compte désactivé',
@@ -62,20 +78,30 @@ export class AuthController {
       },
     },
   })
+  @ApiTooManyRequestsResponse({
+    type: ApiErrorResponseDto,
+    description: 'Trop de tentatives de connexion depuis cette adresse IP',
+  })
   login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);
   }
 
+  @Throttle(buildAuthThrottleOptions())
   @Public()
   @Post('token')
   @ApiOperation({
     summary: 'Générer un token JWT (accès direct)',
-    description: 'Alias de connexion retournant uniquement le jeton et le profil.',
+    description:
+      'Alias de connexion retournant uniquement le jeton et le profil.',
   })
   @ApiOkResponse({ description: 'Jeton généré', type: AuthReponseDto })
   @ApiUnauthorizedResponse({
     type: ApiErrorResponseDto,
     description: 'Identifiants invalides',
+  })
+  @ApiTooManyRequestsResponse({
+    type: ApiErrorResponseDto,
+    description: 'Trop de demandes de jeton depuis cette adresse IP',
   })
   token(@Body() loginDto: LoginDto) {
     return this.authService.issueToken(loginDto);

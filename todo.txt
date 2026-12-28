@@ -26,7 +26,7 @@ Légende :
 [x] Scripts utilitaires npm (lint, format, test, db:seed) documentés dans install.md
 [ ] Normalisation de la gestion d'erreurs (filtre d'exception global, codes HTTP cohérents)
 [ ] Validation DTO systématique (class-validator) + whitelist / transform
-[ ] middlewares sécurité : helmet, throttler, CORS configuré par environnement
+[x] middlewares sécurité : helmet, throttler, CORS configuré par environnement
 [ ] Journalisation structurée (nestjs-pino / pino-http) et corrélation des requêtes
 [ ] AuditLog : intercepteur transversal qui trace toute opération sensible (création/modification/suppression)
 

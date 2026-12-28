@@ -5,6 +5,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { configureSecuriteHttp } from '../src/common/security/security-config';
 
 process.env.JWT_SECRET = process.env.JWT_SECRET ?? 'test-secret';
 process.env.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN ?? '1h';
@@ -72,6 +73,7 @@ describe('Parcours clés (e2e) : login → inscription → validation → paieme
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    configureSecuriteHttp(app);
     app.useGlobalPipes(buildValidationPipe());
     await app.init();
 
@@ -133,7 +135,8 @@ describe('Parcours clés (e2e) : login → inscription → validation → paieme
       });
     }
     if (classeId) await prisma.classe.deleteMany({ where: { id: classeId } });
-    if (matiereId) await prisma.matiere.deleteMany({ where: { id: matiereId } });
+    if (matiereId)
+      await prisma.matiere.deleteMany({ where: { id: matiereId } });
     if (niveauId) await prisma.niveau.deleteMany({ where: { id: niveauId } });
     await app.close();
   });

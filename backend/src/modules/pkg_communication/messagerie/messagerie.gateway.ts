@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -16,12 +17,13 @@ import Redis from 'ioredis';
 import { Server, Socket } from 'socket.io';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
+import { buildCorsOptions } from '../../../common/security/cors-options';
 
 type AuthSocket = Socket & { data: { user?: JwtPayload } };
 
 @WebSocketGateway({
   namespace: '/messagerie',
-  cors: { origin: true, credentials: true },
+  cors: buildCorsOptions(),
 })
 @Injectable()
 export class MessagerieGateway
@@ -48,7 +50,9 @@ export class MessagerieGateway
     server.use((socket, next) => {
       const authToken = socket.handshake.auth?.token;
       const header = socket.handshake.headers.authorization;
-      const bearer = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+      const bearer = header?.startsWith('Bearer ')
+        ? header.slice(7)
+        : undefined;
       const token = authToken ?? bearer;
       if (!token) {
         return next(new Error('Unauthorized'));

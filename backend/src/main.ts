@@ -2,12 +2,13 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { setupSwagger } from './swagger.config';
 import { buildValidationPipe } from './common/validation/validation-messages';
+import { configureSecuriteHttp } from './common/security/security-config';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  configureSecuriteHttp(app);
   app.useGlobalPipes(buildValidationPipe());
-  app.enableCors();
 
   setupSwagger(app);
 
