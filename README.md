@@ -1,0 +1,284 @@
+# Gestion Établissement
+
+Système complet de gestion d'établissement scolaire : administration, structure pédagogique, notes et bulletins, présences, paiements (espèces, Mobile Money), communication, clubs/événements et messagerie en temps réel.
+
+## Sommaire
+
+- [Stack technique](#stack-technique)
+- [Prérequis](#prérequis)
+- [Installation et configuration](#installation-et-configuration)
+- [Démarrage en développement](#démarrage-en-développement)
+- [Déploiement Docker de production](#déploiement-docker-de-production)
+- [Rôles et contrôle d'accès](#rôles-et-contrôle-daccès)
+- [Principaux endpoints de l'API](#principaux-endpoints-de-lapi)
+- [Temps réel (Socket.io)](#temps-réel-socketio)
+- [Scripts npm](#scripts-npm)
+- [Tests et couverture](#tests-et-couverture)
+- [Dépannage](#dépannage)
+- [Structure du dépôt](#structure-du-dépôt)
+
+## Stack technique
+
+- **Backend** : NestJS 11, Prisma 5, PostgreSQL 15, Redis 7 (cache, files Bull), Socket.io (messagerie temps réel), JWT (`passport-jwt`), `class-validator`, Swagger (`@nestjs/swagger`).
+- **Frontend** : React 19, Vite, TypeScript, Tailwind CSS, React Router, Socket.io-client.
+- **Stockage et services externes** : MinIO (compatible S3, supports de cours), Nodemailer (SMTP), API MVola et Orange Money (paiements mobiles).
+- **Qualité** : Jest (unitaire + e2e), Vitest + Testing Library (frontend), ESLint / Prettier, GitHub Actions.
+
+## Prérequis
+
+- **Node.js >= 20** (22 recommandé, aligné sur les images Docker) et **npm >= 10**.
+- **Docker** et **Docker Compose** (plugin `docker compose`).
+- Pour un démarrage sans Docker des infrastructures : PostgreSQL 15, Redis 7 et MinIO accessibles localement.
+
+## Installation et configuration
+
+1. Cloner le dépôt et installer les dépendances du monorepo (workspaces npm : racine, `backend`, `frontend`) :
+
+   ```bash
+   git clone <url-du-depot>
+   cd gestion_etab
+   npm ci
+   ```
+
+2. Créer le fichier d'environnement à la racine à partir du modèle :
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Renseigner au minimum dans `.env` :
+   - `DATABASE_URL` : URL de connexion PostgreSQL (`postgresql://postgres:postgres123@localhost:5432/gestion_etab?schema=public` en local).
+   - `JWT_SECRET` : clé secrète longue et aléatoire (obligatoire au démarrage).
+   - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` : identifiants utilisés par le conteneur PostgreSQL de `docker-compose.yml`.
+
+| Variable | Rôle | Valeur par défaut / exemple |
+| --- | --- | --- |
+| `PORT` | Port d'écoute de l'API NestJS | `3000` |
+| `NODE_ENV` | Environnement (`development`, `production`, `test`) | `development` |
+| `DATABASE_URL` | Connexion Prisma à PostgreSQL | `postgresql://postgres:postgres123@localhost:5432/gestion_etab?schema=public` |
+| `JWT_SECRET` | Secret de signature des jetons JWT (**obligatoire**) | chaîne secrète forte |
+| `JWT_EXPIRES_IN` | Durée de validité d'un jeton JWT | `7d` |
+| `REDIS_HOST` / `REDIS_PORT` | Connexion Redis (cache, Bull) | `localhost` / `6379` (`redis` dans Docker) |
+| `MINIO_ENDPOINT` / `MINIO_PORT` | Connexion S3 interne au serveur | `localhost` / `9000` (`minio` dans Docker) |
+| `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` | Identifiants MinIO | `minioadmin` / `minioadmin123` |
+| `MINIO_BUCKET` | Bucket des supports de cours | `cours` |
+| `MINIO_USE_SSL` | Active HTTPS vers MinIO | `false` |
+| `MINIO_PUBLIC_URL` | URL publique des fichiers pour le navigateur | `http://localhost:9000/cours` |
+| `APP_URL` | URL publique du frontend (liens dans les emails) | `http://localhost:5173` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Envoi d'emails (optionnel : sans `SMTP_HOST`, seules les notifications temps réel partent) | non défini |
+| `VITE_API_URL` | URL de l'API côté frontend (build Vite) | `http://localhost:3000` (`""` en prod derrière le reverse proxy) |
+| `CORS_ORIGIN` | Origines autorisées en production (séparées par des virgules) | vide |
+| `HTTP_PORT` | Port public exposé par le reverse proxy Nginx (prod) | `80` |
+
+## Démarrage en développement
+
+### Option A — Infrastructure Docker + application en local (recommandé)
+
+1. Démarrer PostgreSQL, Redis et MinIO :
+
+   ```bash
+   docker compose up -d postgres redis minio
+   ```
+
+2. Générer le client Prisma et appliquer les migrations :
+
+   ```bash
+   npx prisma generate --schema=prisma/schema.prisma
+   npx prisma migrate deploy --schema=prisma/schema.prisma
+   # ou en développement actif : npm run prisma:migrate
+   ```
+
+3. Lancer l'API NestJS (rechargement à chaud sur `http://localhost:3000`, Swagger sur `http://localhost:3000/api`) :
+
+   ```bash
+   npm run start:dev --workspace=backend
+   ```
+
+4. Dans un autre terminal, lancer le frontend Vite (`http://localhost:5173`) :
+
+   ```bash
+   npm run dev --workspace=frontend
+   ```
+
+### Option B — Tout lancer avec Docker Compose (développement)
+
+Le `docker-compose.yml` lance PostgreSQL, Redis, MinIO et le backend en mode `start:dev` (code monté en volume, migrations appliquées au démarrage) :
+
+```bash
+# JWT_SECRET doit être présent dans .env
+docker compose up -d --build
+docker compose logs -f backend
+```
+
+Le frontend peut ensuite être lancé localement avec `npm run dev --workspace=frontend`.
+
+## Déploiement Docker de production
+
+La stack de production (`docker-compose.prod.yml`) comprend :
+
+- `postgres` : PostgreSQL 15 (healthcheck `pg_isready`, volume persistant) ;
+- `redis` : Redis 7 avec persistance AOF (healthcheck `redis-cli ping`) ;
+- `minio` : stockage objet S3 (healthcheck `mc ready local`, port `9000` publié pour les liens de téléchargement) ;
+- `backend` : image multi-stage (`backend/Dockerfile`, utilisateur non-root `node`) qui applique `prisma migrate deploy` au démarrage puis lance `node backend/dist/main.js` ;
+- `frontend` : build Vite statique servi par Nginx (`frontend/Dockerfile`, SPA fallback) ;
+- `reverse-proxy` : Nginx frontal qui route le domaine public (SPA, API REST, Swagger `/api`, WebSockets `/socket.io/`).
+
+Étapes :
+
+1. Préparer un `.env` de production (ne jamais committer de secrets réels) :
+
+   ```dotenv
+   POSTGRES_USER=postgres
+   POSTGRES_PASSWORD=<mot_de_passe_postgres_fort>
+   POSTGRES_DB=gestion_etab
+   MINIO_ROOT_USER=minioadmin
+   MINIO_ROOT_PASSWORD=<mot_de_passe_minio_fort>
+   JWT_SECRET=<secret_jwt_long_et_aleatoire>
+   APP_URL=http://localhost
+   MINIO_PUBLIC_URL=http://localhost:9000/cours
+   CORS_ORIGIN=http://localhost
+   HTTP_PORT=80
+   ```
+
+2. Construire et démarrer :
+
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d --build
+   docker compose -f docker-compose.prod.yml ps
+   ```
+
+3. Accéder à l'application sur `http://localhost` (ou `HTTP_PORT`) et à Swagger sur `http://localhost/api`.
+
+Pour un domaine HTTPS avec certificat TLS, placer un reverse proxy TLS (Caddy, Traefik ou Nginx certbot) devant le port `HTTP_PORT` et adapter `APP_URL`, `MINIO_PUBLIC_URL` et `CORS_ORIGIN` en `https://`.
+
+## Rôles et contrôle d'accès
+
+Authentification par jeton **JWT Bearer** (`Authorization: Bearer <token>`). Deux gardes globales (`APP_GUARD`) protègent l'API :
+1. `JwtAuthGuard` vérifie le jeton sauf sur les routes marquées `@Public()` (`POST /auth/login`, `POST /auth/register`, `POST /auth/token`, `GET /etablissement`, `GET /classe`, etc.).
+2. `RolesGuard` applique les restrictions `@Roles(...)` par rôle (`RoleUtilisateur`).
+
+| Rôle (`role` dans le JWT) | Profil et périmètre principal |
+| --- | --- |
+| `DIRECTEUR` | Direction de l'établissement : configuration générale, validation des décisions, tableaux de bord, reporting et supervision globale. |
+| `SECRETAIRE` | Administration et secrétariat : inscriptions, gestion des élèves/parents, classes, emplois du temps, communication administrative. |
+| `COMPTABLE` | Gestion financière : transactions, paiements (espèces, MVola, Orange Money), suivi des frais et impayés. |
+| `PROFESSEUR` | Enseignant : cours et supports (MinIO), emploi du temps, évaluations, saisie des notes, bulletins, présences et activités de club. |
+| `ELEVE` | Élève : consultation de ses notes, bulletins, emploi du temps, cours, annonces, clubs et messagerie. |
+| `PARENT` | Parent d'élève : suivi de la scolarité de ses enfants (notes, bulletins, absences), annonces et messagerie avec l'établissement. |
+
+Le scoping métier repose sur `@CurrentUser().etablissementId` : chaque utilisateur n'accède qu'aux données de son établissement.
+
+## Principaux endpoints de l'API
+
+L'API REST n'utilise **pas** de préfixe global `/api` (ce préfixe est réservé à Swagger). Toutes les routes ci-dessous sont à la racine du backend (`http://localhost:3000` en dev, domaine du reverse proxy en prod).
+
+Documentation interactive complète : **`/api`** (Swagger UI). Pour tester une route protégée : se connecter via `POST /auth/login`, copier le champ `accessToken` de la réponse, puis cliquer sur **Authorize** dans Swagger et le coller.
+
+| Domaine | Préfixes / exemples d'endpoints |
+| --- | --- |
+| Authentification | `POST /auth/login`, `POST /auth/register`, `POST /auth/token` (publics), `GET /auth/profile` |
+| Utilisateurs & profils | `/utilisateur`, `/eleve` (dont inscription, absences, notes), `/parent`, `/pointage` (présences) |
+| Structure scolaire | `/etablissement`, `/niveau`, `/classe`, `/matiere`, `/professeur-matiere`, `/emploi-du-temps` |
+| Pédagogie & évaluations | `/cours`, `/cours-media` (upload MinIO), `/evaluation`, `/note`, `/parametre-notation`, `/bulletin`, `/bulletin-detail` |
+| Finance & paiements | `/transaction-financiere`, `/api-mvola`, `/api-orange-money` |
+| Communication | `/communication` (annonces), `/message`, `/discussion`, `/discussion-membre`, `/service-email` |
+| Clubs & événements | `/club-evenement`, `/club-evenement-membre`, `/club-evenement-organisateur`, `/activite`, `/fourniture` |
+| Pilotage & transverse | `/dashboard`, `/reporting`, `/audit-log`, `/service-min-io-s3` |
+| Racine | `GET /` (message de l'API, soumis au jeton JWT — renvoie `401` sans token) |
+
+## Temps réel (Socket.io)
+
+La messagerie instantanée et les notifications utilisent **Socket.io** sur le namespace **`/messagerie`** :
+
+- **URL de connexion en dev** : `http://localhost:3000/messagerie` (transport WebSocket/polling standard sur `/socket.io/`).
+- **Authentification** : jeton JWT transmis à la connexion (géré côté frontend par le client de messagerie).
+- **Fonctionnalités** : discussions privées et de groupe, membres, envoi/réception de messages en direct, notifications push des annonces.
+- En production, le reverse proxy Nginx transmet `/socket.io/` au backend avec les en-têtes `Upgrade` et `Connection` et des timeouts longs (`3600s`).
+
+## Scripts npm
+
+À exécuter depuis la **racine** du dépôt (sauf mention contraire) :
+
+| Commande | Description |
+| --- | --- |
+| `npm run start:dev --workspace=backend` | Lance l'API NestJS en mode watch (port 3000) |
+| `npm run build --workspace=backend` | Compile le backend dans `backend/dist` |
+| `npm run start:prod --workspace=backend` | Lance le build compilé `backend/dist/main.js` |
+| `npm run dev --workspace=frontend` | Lance le serveur Vite du frontend (port 5173) |
+| `npm run build --workspace=frontend` | Génère le build statique dans `frontend/dist` |
+| `npm run prisma:generate` | Génère Prisma Client |
+| `npm run prisma:migrate` | Crée et applique une migration en développement |
+| `npm run prisma:studio` | Ouvre Prisma Studio (interface BDD) |
+| `npm run docker:up` / `npm run docker:down` | Démarre / arrête `docker-compose.yml` |
+| `npm test` | Tests unitaires backend (Jest) |
+| `npm run test:cov` | Couverture backend avec seuils bloquants |
+| `npm run test:e2e` | Tests end-to-end backend sur PostgreSQL réel |
+| `npm run test:frontend` | Tests frontend (Vitest + Testing Library) |
+| `npm run test:frontend:cov` | Couverture frontend |
+| `npm run test:all` | Enchaîne tests unitaires backend, e2e et frontend |
+| `npm run coverage:check` | Vérifie les seuils de couverture backend et frontend |
+| `npm run lint:all` | Vérifie ESLint (backend `--quiet` et frontend) |
+
+## Tests et couverture
+
+- **Backend unitaire** : `npm test` — suites Jest couvrant contrôleurs, services, gardes et logique métier.
+- **Backend e2e** : `npm run test:e2e` — nécessite PostgreSQL démarré et `DATABASE_URL` valide ; utilise des données préfixées `E2E-` / `e2e-` nettoyées après exécution.
+- **Frontend** : `npm run test:frontend` — tests de composants, pages et hooks avec Vitest et Testing Library (seuils de couverture configurés).
+- **CI** : `.github/workflows/ci.yml` exécute le lint, les builds, les tests avec couverture (seuils globaux backend : statements 70 %, branches 60 %, fonctions 42 %, lignes 70 %) et les tests frontend.
+
+## Dépannage
+
+**`Error: JWT_SECRET is required` ou erreurs 401 au démarrage**
+Vérifiez que `.env` existe à la racine et contient un `JWT_SECRET` non vide. Le fichier `.env` n'est pas copié dans l'image Docker : en conteneur, passez les variables via `environment` du compose (déjà configuré).
+
+**`PrismaClientInitializationError` / `Can't reach database server`**
+- Vérifiez que PostgreSQL tourne : `docker compose ps postgres` ou `pg_isready -h localhost -p 5432`.
+- En local hors Docker, `DATABASE_URL` doit pointer vers `localhost` ; dans `docker-compose.yml`, le backend utilise l'hôte `postgres` (pas `localhost`).
+- Vérifiez que le mot de passe dans `DATABASE_URL` correspond à `POSTGRES_PASSWORD` (attention : modifier `POSTGRES_PASSWORD` après le premier démarrage ne change pas le mot de passe du volume déjà initialisé).
+
+**Migrations en attente ou schéma désynchronisé (`The column ... does not exist`)**
+Appliquez les migrations : `npx prisma migrate deploy --schema=prisma/schema.prisma`, puis regénérez le client : `npx prisma generate --schema=prisma/schema.prisma`.
+
+**Port déjà utilisé (`EADDRINUSE: address already in use :::3000` ou `5173`)**
+Arrêtez le processus qui occupe le port (`lsof -i :3000`) ou changez `PORT` (backend) / `--port` (frontend Vite).
+
+**Erreurs CORS depuis le frontend**
+En dev, CORS est ouvert. En production, définissez `CORS_ORIGIN` avec l'origine exacte du frontend (ex. `https://ecole.example.com`, sans `/` final). Si le frontend et l'API passent par le même domaine via le reverse proxy Nginx, laissez `VITE_API_URL` vide au build : les requêtes sont alors same-origin.
+
+**Uploads ou liens de fichiers MinIO inaccessibles depuis le navigateur**
+Le backend joint MinIO via `MINIO_ENDPOINT:9000` (nom interne Docker), mais le navigateur a besoin d'une URL publique : réglez `MINIO_PUBLIC_URL=http://localhost:9000/<bucket>` (et publiez le port `9000`). Sans `SMTP_HOST`, l'envoi d'emails est volontairement inactif (aucune erreur bloquante).
+
+**Rechargement à chaud du backend lent ou inactif sous Docker**
+`docker-compose.yml` configure `CHOKIDAR_USEPOLLING=true` et `WATCHPACK_POLLING=true` et utilise l'étape `builder` du Dockerfile. Après modification de `package.json` ou du lockfile, reconstruisez : `docker compose up -d --build backend`.
+
+## Structure du dépôt
+
+```text
+.
+├── backend/                  # API NestJS
+│   ├── src/
+│   │   ├── modules/          # 9 packages métier (auth, utilisateurs, structure, pédagogie, finance, communication, clubs, services…)
+│   │   ├── prisma/           # Module et service Prisma
+│   │   ├── storage/          # Intégration MinIO / S3
+│   │   ├── app.module.ts     # Gardes globales JWT et rôles, imports des modules
+│   │   └── main.ts           # Bootstrap HTTP, ValidationPipe, CORS, Swagger
+│   ├── test/                 # Tests e2e (Jest + Supertest)
+│   └── Dockerfile            # Image multi-stage (builder / runner non-root)
+├── frontend/                 # Application React + Vite
+│   ├── src/
+│   │   ├── pages/            # Écrans par domaine et par rôle
+│   │   ├── components/       # Composants réutilisables
+│   │   ├── hooks/            # Hooks (authentification, données…)
+│   │   ├── services/         # Client HTTP et Socket.io
+│   │   └── App.tsx           # Routage protégé par rôle
+│   ├── nginx.conf            # Configuration Nginx de l'image frontend
+│   └── Dockerfile            # Build Vite + image Nginx statique
+├── docker/
+│   └── reverse-proxy/        # Configuration Nginx du reverse proxy de production
+├── prisma/
+│   ├── schema.prisma         # Modèle de données (modèles, enums, index)
+│   └── migrations/           # Migrations SQL versionnées
+├── docker-compose.yml        # Stack de développement
+├── docker-compose.prod.yml   # Stack de production (avec reverse proxy)
+└── todo.txt                  # Suivi détaillé des fonctionnalités et de l'avancement
+```
