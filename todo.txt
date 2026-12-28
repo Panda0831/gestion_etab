@@ -188,7 +188,7 @@ Légende :
 [x] Couverture de code minimale définie et vérifiée en CI — seuils Jest (70/60/42/70 %) et Vitest (12/10/10/12 %) via `coverage:check`
 [x] CI GitHub Actions : install → lint → test → build backend + frontend — workflow `.github/workflows/ci.yml` avec PostgreSQL et tests e2e
 [x] Dockerfile backend et frontend optimisés (multi-stage), .dockerignore à jour — builder + runner non-root avec Prisma migrate deploy, frontend Nginx SPA + VITE_API_URL
-[ ] docker-compose de production (Postgres, Redis, backend, frontend, reverse proxy)
+[x] docker-compose de production (Postgres, Redis, backend, frontend, reverse proxy) — docker-compose.prod.yml + Nginx (proxy API, Swagger, Socket.io, SPA)
 [x] Variables d'environnement documentées (.env.example complet, .env ignoré par Git)
 [ ] README principal : installation, démarrage, rôles, endpoints, dépannage
 [ ] Documentation API (Swagger) avec exemples et schémas de réponse
