@@ -153,7 +153,7 @@ function ListeEleves() {
         <div className="eleves-filters">
           <input
             type="text"
-            placeholder="Rechercher (nom, prénom, email)..."
+            aria-label="Rechercher un élève" placeholder="Rechercher (nom, prénom, adresse email)..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSearch()}
@@ -164,6 +164,7 @@ function ListeEleves() {
           </button>
 
           <select
+            aria-label="Filtrer par classe"
             value={classeFilter}
             onChange={(e) => {
               setPage(1);
@@ -180,6 +181,7 @@ function ListeEleves() {
           </select>
 
           <select
+            aria-label="Filtrer par statut d’inscription"
             value={statutFilter}
             onChange={(e) => {
               setPage(1);

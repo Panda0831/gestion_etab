@@ -455,14 +455,14 @@ function Inscription() {
                   <h3>Inscription {type.charAt(0) + type.slice(1).toLowerCase()}</h3>
                   <p>
                     Déja inscrit(e) ?{" "}
-                    <motion.span
+                    <motion.button type="button"
                       className="form-toggle-link"
                       onClick={() => navigate("/inscription")}
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
                     >
                       Se connecter
-                    </motion.span>
+                    </motion.button>
                   </p>
                   <p>Renseignez vos informations et choisissez un mot de passe.</p>
                 </div>
@@ -543,7 +543,7 @@ function Inscription() {
                 </div>
 
                 <FadeIn delay={0.4}>
-                  <motion.span
+                  <motion.button type="button"
                     className="form-toggle-link"
                     onClick={() => {
                       setType(null);
@@ -561,7 +561,7 @@ function Inscription() {
                     style={{ display: "inline-block", marginBottom: "12px", cursor: "pointer" }}
                   >
                     ← Changer de profil
-                  </motion.span>
+                  </motion.button>
                 </FadeIn>
 
                 <FadeIn delay={0.45}>
@@ -602,14 +602,14 @@ function Inscription() {
                   <h3>{step === "parent" ? "Étape 1 : Compte Parent" : "Étape 2 : Compte Élève"}</h3>
                   <p>
                     Déja inscrit(e) ?{" "}
-                    <motion.span
+                    <motion.button type="button"
                       className="form-toggle-link"
                       onClick={() => navigate("/")}
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
                     >
                       Se connecter
-                    </motion.span>
+                    </motion.button>
                   </p>
                   <p>
                     {step === "parent"
@@ -708,7 +708,7 @@ function Inscription() {
                     </div>
 
                     <FadeIn delay={0.4}>
-                      <motion.span
+                      <motion.button type="button"
                         className="form-toggle-link"
                         onClick={() => {
                           setType(null);
@@ -720,7 +720,7 @@ function Inscription() {
                         style={{ display: "inline-block", marginBottom: "12px", cursor: "pointer" }}
                       >
                         ← Retour au choix du profil
-                      </motion.span>
+                      </motion.button>
                     </FadeIn>
 
                     <FadeIn delay={0.45}>

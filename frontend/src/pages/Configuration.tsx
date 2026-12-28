@@ -462,8 +462,8 @@ export default function Configuration({ user }: ConfigurationProps) {
             <form onSubmit={handleUpdateEtab} className="config-form">
               <div className="form-grid">
                 <div className="form-group">
-                  <label>Nom de l&apos;établissement</label>
-                  <input
+                  <label htmlFor="cfg-nom-de-l-etablissement">Nom de l&apos;établissement</label>
+                  <input id="cfg-nom-de-l-etablissement"
                     type="text"
                     value={etabForm.nom}
                     onChange={(e) =>
@@ -473,8 +473,8 @@ export default function Configuration({ user }: ConfigurationProps) {
                   />
                 </div>
                 <div className="form-group">
-                  <label>Type d&apos;établissement</label>
-                  <select
+                  <label htmlFor="cfg-type-d-etablissement">Type d&apos;établissement</label>
+                  <select id="cfg-type-d-etablissement"
                     value={etabForm.type}
                     onChange={(e) =>
                       setEtabForm({
@@ -490,8 +490,8 @@ export default function Configuration({ user }: ConfigurationProps) {
                   </select>
                 </div>
                 <div className="form-group">
-                  <label>Adresse physique</label>
-                  <input
+                  <label htmlFor="cfg-adresse-physique">Adresse physique</label>
+                  <input id="cfg-adresse-physique"
                     type="text"
                     value={etabForm.adresse}
                     onChange={(e) =>
@@ -500,8 +500,8 @@ export default function Configuration({ user }: ConfigurationProps) {
                   />
                 </div>
                 <div className="form-group">
-                  <label>Numéro de téléphone</label>
-                  <input
+                  <label htmlFor="cfg-numero-de-telephone">Numéro de téléphone</label>
+                  <input id="cfg-numero-de-telephone"
                     type="text"
                     value={etabForm.telephone}
                     onChange={(e) =>
@@ -510,8 +510,8 @@ export default function Configuration({ user }: ConfigurationProps) {
                   />
                 </div>
                 <div className="form-group">
-                  <label>Adresse email</label>
-                  <input
+                  <label htmlFor="cfg-adresse-email">Adresse email</label>
+                  <input id="cfg-adresse-email"
                     type="email"
                     value={etabForm.email}
                     onChange={(e) =>
@@ -526,8 +526,8 @@ export default function Configuration({ user }: ConfigurationProps) {
               <h3>Configuration Financière (Frais d&apos;inscription)</h3>
               <div className="form-grid">
                 <div className="form-group">
-                  <label>Droit d&apos;inscription (MGA)</label>
-                  <input
+                  <label htmlFor="cfg-droit-d-inscription-mga">Droit d&apos;inscription (MGA)</label>
+                  <input id="cfg-droit-d-inscription-mga"
                     type="number"
                     value={etabForm.fraisInscription}
                     onChange={(e) =>
@@ -540,8 +540,8 @@ export default function Configuration({ user }: ConfigurationProps) {
                   />
                 </div>
                 <div className="form-group">
-                  <label>Frais de réinscription (MGA)</label>
-                  <input
+                  <label htmlFor="cfg-frais-de-reinscription-mga">Frais de réinscription (MGA)</label>
+                  <input id="cfg-frais-de-reinscription-mga"
                     type="number"
                     value={etabForm.fraisReinscription}
                     onChange={(e) =>
@@ -581,8 +581,17 @@ export default function Configuration({ user }: ConfigurationProps) {
                 {niveaux.map((n) => (
                   <li
                     key={n.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selectedNiveauId === n.id}
                     className={selectedNiveauId === n.id ? "active" : ""}
                     onClick={() => setSelectedNiveauId(n.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedNiveauId(n.id);
+                      }
+                    }}
                   >
                     <div className="level-info">
                       <span className="level-name">{n.nom}</span>
@@ -591,12 +600,17 @@ export default function Configuration({ user }: ConfigurationProps) {
                       )}
                     </div>
                     <button
+                      type="button"
                       className="delete-icon-btn"
+                      aria-label={`Supprimer le niveau ${n.nom}`}
+                      title={`Supprimer le niveau ${n.nom}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleDeleteLevel(n.id);
                       }}
-                    ></button>
+                    >
+                      ✕
+                    </button>
                   </li>
                 ))}
                 {niveaux.length === 0 && (
@@ -609,7 +623,7 @@ export default function Configuration({ user }: ConfigurationProps) {
                 <div className="form-group">
                   <input
                     type="text"
-                    placeholder="Ex: Seconde, 6ème..."
+                    aria-label="Nom du niveau" placeholder="Ex: Seconde, 6ème..."
                     value={newLevel.nom}
                     onChange={(e) =>
                       setNewLevel({ ...newLevel, nom: e.target.value })
@@ -620,7 +634,7 @@ export default function Configuration({ user }: ConfigurationProps) {
                 <div className="form-group">
                   <input
                     type="text"
-                    placeholder="Cycle (Ex: LYCEE, COLLEGE)"
+                    aria-label="Cycle du niveau" placeholder="Cycle (Ex: LYCEE, COLLEGE)"
                     value={newLevel.cycle}
                     onChange={(e) =>
                       setNewLevel({ ...newLevel, cycle: e.target.value })
@@ -630,7 +644,7 @@ export default function Configuration({ user }: ConfigurationProps) {
                 <div className="form-group">
                   <input
                     type="number"
-                    placeholder="Ordre (ex: 1)"
+                    aria-label="Ordre d’affichage du niveau" placeholder="Ordre (ex: 1)"
                     value={newLevel.ordre}
                     onChange={(e) =>
                       setNewLevel({
@@ -667,9 +681,14 @@ export default function Configuration({ user }: ConfigurationProps) {
                           <div className="class-card-header">
                             <h4>{c.nom}</h4>
                             <button
+                              type="button"
                               className="delete-icon-btn"
+                              aria-label={`Supprimer la classe ${c.nom}`}
+                              title={`Supprimer la classe ${c.nom}`}
                               onClick={() => handleDeleteClass(c.id)}
-                            ></button>
+                            >
+                              ✕
+                            </button>
                           </div>
                           <div className="class-details">
                             <p>
@@ -699,7 +718,7 @@ export default function Configuration({ user }: ConfigurationProps) {
                       <div className="form-group">
                         <input
                           type="text"
-                          placeholder="Nom (Ex: Terminale S1)"
+                          aria-label="Nom de la classe" placeholder="Nom (Ex: Terminale S1)"
                           value={newClass.nom}
                           onChange={(e) =>
                             setNewClass({ ...newClass, nom: e.target.value })
@@ -710,7 +729,7 @@ export default function Configuration({ user }: ConfigurationProps) {
                       <div className="form-group">
                         <input
                           type="text"
-                          placeholder="Année (Ex: 2026-2027)"
+                          aria-label="Année scolaire de la classe" placeholder="Année (Ex: 2026-2027)"
                           value={newClass.anneeScolaire}
                           onChange={(e) =>
                             setNewClass({
@@ -724,7 +743,7 @@ export default function Configuration({ user }: ConfigurationProps) {
                       <div className="form-group">
                         <input
                           type="number"
-                          placeholder="Effectif maximum"
+                          aria-label="Effectif maximum de la classe" placeholder="Effectif maximum"
                           value={newClass.effectif || ""}
                           onChange={(e) =>
                             setNewClass({
@@ -787,9 +806,14 @@ export default function Configuration({ user }: ConfigurationProps) {
                         <td>{m.coefficient}</td>
                         <td style={{ textAlign: "center" }}>
                           <button
+                            type="button"
                             className="delete-icon-btn"
+                            aria-label={`Supprimer la matière ${m.nom}`}
+                            title={`Supprimer la matière ${m.nom}`}
                             onClick={() => handleDeleteMatiere(m.id)}
-                          ></button>
+                          >
+                            ✕
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -808,8 +832,8 @@ export default function Configuration({ user }: ConfigurationProps) {
                 <form onSubmit={handleAddMatiere} className="sidebar-form">
                   <h4>Nouvelle Matière</h4>
                   <div className="form-group">
-                    <label>Nom de la matière</label>
-                    <input
+                    <label htmlFor="cfg-nom-de-la-matiere">Nom de la matière</label>
+                    <input id="cfg-nom-de-la-matiere"
                       type="text"
                       placeholder="Ex: Mathématiques, Histoire..."
                       value={newMatiere.nom}
@@ -820,8 +844,8 @@ export default function Configuration({ user }: ConfigurationProps) {
                     />
                   </div>
                   <div className="form-group">
-                    <label>Code matière</label>
-                    <input
+                    <label htmlFor="cfg-code-matiere">Code matière</label>
+                    <input id="cfg-code-matiere"
                       type="text"
                       placeholder="Ex: MATH, HIST"
                       value={newMatiere.code}
@@ -834,8 +858,8 @@ export default function Configuration({ user }: ConfigurationProps) {
                     />
                   </div>
                   <div className="form-group">
-                    <label>Coefficient</label>
-                    <input
+                    <label htmlFor="cfg-coefficient">Coefficient</label>
+                    <input id="cfg-coefficient"
                       type="number"
                       placeholder="Ex: 2"
                       value={newMatiere.coefficient}

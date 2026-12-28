@@ -239,7 +239,7 @@ export default function GestionClubs() {
               <span>Membres initiaux</span>
               <input
                 type="search"
-                placeholder="Rechercher un utilisateur…"
+                aria-label="Rechercher un utilisateur à ajouter comme membre" placeholder="Rechercher un utilisateur…"
                 value={recherche}
                 onChange={(e) => setRecherche(e.target.value)}
                 className="gc-search"

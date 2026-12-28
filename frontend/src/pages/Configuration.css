@@ -329,6 +329,14 @@
   background: none;
   border: none;
   cursor: pointer;
+  color: #b91c1c;
+  font-size: 0.95rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
   padding: 0.25rem;
   border-radius: var(--radius-sm);
   transition: var(--transition-smooth);

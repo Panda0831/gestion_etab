@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence, useMotionValueEvent, useScroll } from "framer-motion";
 import { User } from "../types/auth";
 import { getCommunications } from "../services/communicationService";
+import { useDialogA11y } from "../hooks/useDialogA11y";
 
 interface NavbarProps {
   user: User | null;
@@ -127,6 +128,7 @@ function Navbar({ user, onLogout }: NavbarProps) {
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileMenuRef = useDialogA11y({ open: mobileOpen, onClose: () => setMobileOpen(false) });
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -263,6 +265,8 @@ function Navbar({ user, onLogout }: NavbarProps) {
                 <motion.button
                   className="scroll-nav-logout"
                   onClick={onLogout}
+                  aria-label="Se déconnecter"
+                  title="Se déconnecter"
                   whileHover={{ scale: 1.04, backgroundColor: "#fef2f2", color: "#ef4444" }}
                   whileTap={{ scale: 0.96 }}
                 >
@@ -284,7 +288,9 @@ function Navbar({ user, onLogout }: NavbarProps) {
               <button
                 className={`scroll-nav-hamburger ${mobileOpen ? "open" : ""}`}
                 onClick={() => setMobileOpen(!mobileOpen)}
-                aria-label="Menu"
+                aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
+                aria-expanded={mobileOpen}
+                aria-controls="menu-mobile-principal"
               >
                 <span />
                 <span />
@@ -307,6 +313,11 @@ function Navbar({ user, onLogout }: NavbarProps) {
             onClick={() => setMobileOpen(false)}
           >
             <motion.div
+              ref={mobileMenuRef}
+              id="menu-mobile-principal"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menu de navigation"
               className="scroll-nav-mobile-menu"
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
@@ -334,7 +345,9 @@ function Navbar({ user, onLogout }: NavbarProps) {
                     >
                       <Link
                         to={link.to}
+                        onClick={() => setMobileOpen(false)}
                         className={`scroll-nav-mobile-link ${active ? "active" : ""}`}
+                        aria-current={active ? "page" : undefined}
                       >
                         {link.icon(active)}
                         <span>{link.label}</span>

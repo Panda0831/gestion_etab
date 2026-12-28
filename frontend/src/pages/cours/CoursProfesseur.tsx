@@ -5,6 +5,7 @@ import { User } from "../../types/auth";
 import { Cours } from "../../types/cours";
 import { getCoursByProfesseur, deleteCours } from "../../services/pedagogieService";
 import MediaViewer from "../../components/MediaViewer";
+import { useDialogA11y } from "../../hooks/useDialogA11y";
 import "./CoursEleve.css";
 
 interface CoursProfesseurProps {
@@ -29,6 +30,7 @@ export default function CoursProfesseur({ user }: CoursProfesseurProps) {
   const [annee, setAnnee] = useState<string | null>(null);
   const [classeId, setClasseId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Cours | null>(null);
+  const dialogRef = useDialogA11y({ open: Boolean(selected), onClose: () => setSelected(null) });
 
   useEffect(() => {
     let cancelled = false;
@@ -177,7 +179,11 @@ export default function CoursProfesseur({ user }: CoursProfesseurProps) {
             onClick={() => setSelected(null)}
           >
             <motion.div
+              ref={dialogRef}
               className="cours-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-label={selected.titre || "Détail du cours"}
               initial={{ y: 40, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 40, opacity: 0 }}

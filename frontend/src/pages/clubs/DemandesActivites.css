@@ -174,7 +174,7 @@
 
 .da-input::placeholder,
 .da-textarea::placeholder {
-  color: #94a3b8;
+  color: #475569;
 }
 
 .da-input:focus,
@@ -271,7 +271,7 @@
 .da-empty {
   padding: 40px 24px;
   text-align: center;
-  color: #94a3b8;
+  color: #475569;
   font-size: 0.85rem;
   background: #f8fafc;
   border: 1px dashed #e2e8f0;

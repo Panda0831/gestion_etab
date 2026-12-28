@@ -229,13 +229,26 @@ function App() {
   return (
     <BrowserRouter>
       <div className={`app-container ${user ? "app-logged-in" : "app-guest"} ${isDirector ? "app-director-mode" : ""}`}>
+        <a href="#contenu-principal" className="skip-link">Aller au contenu principal</a>
         {!isDirector && <Navbar user={user} onLogout={handleLogout} />}
         <RealtimeNotifications user={user} />
-        <AnimatedRoutes
-          user={user}
-          onLoginSuccess={handleLoginSuccess}
-          onLogout={handleLogout}
-        />
+        {isDirector ? (
+          <div id="contenu-principal" tabIndex={-1}>
+            <AnimatedRoutes
+              user={user}
+              onLoginSuccess={handleLoginSuccess}
+              onLogout={handleLogout}
+            />
+          </div>
+        ) : (
+          <main id="contenu-principal" tabIndex={-1}>
+            <AnimatedRoutes
+              user={user}
+              onLoginSuccess={handleLoginSuccess}
+              onLogout={handleLogout}
+            />
+          </main>
+        )}
       </div>
     </BrowserRouter>
   );

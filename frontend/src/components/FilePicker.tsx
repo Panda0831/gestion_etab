@@ -1,4 +1,4 @@
-import { useRef, useState, DragEvent } from "react";
+import { useId, useRef, useState, DragEvent, KeyboardEvent } from "react";
 
 const MAX_FILES = 5;
 const MAX_SIZE = 100 * 1024 * 1024;
@@ -18,6 +18,9 @@ export default function FilePicker({ files, onChange, disabled }: FilePickerProp
   const inputRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const suffix = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const inputId = `file-picker-input-${suffix}`;
+  const aideId = `file-picker-aide-${suffix}`;
 
   const add = (incoming: FileList | File[]) => {
     const rejected: string[] = [];
@@ -40,11 +43,22 @@ export default function FilePicker({ files, onChange, disabled }: FilePickerProp
 
   return (
     <div>
-      <label className="form-label">Fichiers (facultatif)</label>
+      <label className="form-label" htmlFor={inputId}>Fichiers (facultatif)</label>
 
       <div
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        aria-disabled={disabled}
+        aria-label="Ajouter des fichiers joints"
+        aria-describedby={aideId}
         className={`file-drop ${drag ? "drag" : ""}`}
         onClick={() => !disabled && inputRef.current?.click()}
+        onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
+          if (!disabled && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
         onDragOver={(e) => {
           e.preventDefault();
           setDrag(true);
@@ -55,8 +69,9 @@ export default function FilePicker({ files, onChange, disabled }: FilePickerProp
         <p>
           Glissez vos fichiers ici ou <span>parcourez</span>
         </p>
-        <small>Images, vidéos, audios, PDF · 100 Mo max · {MAX_FILES} fichiers max</small>
+        <small id={aideId}>Images, vidéos, audios, PDF · 100 Mo max · {MAX_FILES} fichiers max</small>
         <input
+          id={inputId}
           ref={inputRef}
           type="file"
           multiple
@@ -69,7 +84,7 @@ export default function FilePicker({ files, onChange, disabled }: FilePickerProp
         />
       </div>
 
-      {error && <p className="form-error">{error}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
 
       {files.length > 0 && (
         <ul className="file-list">

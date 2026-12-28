@@ -318,7 +318,7 @@ export default function GestionEvenements({ user }: { user: User | null }) {
               <span>Organisateurs</span>
               <input
                 type="search"
-                placeholder="Rechercher un utilisateur…"
+                aria-label="Rechercher un utilisateur à ajouter comme organisateur" placeholder="Rechercher un utilisateur…"
                 value={recherche}
                 onChange={(e) => setRecherche(e.target.value)}
                 className="gc-search"

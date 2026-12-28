@@ -725,6 +725,7 @@ export default function DirectorDashboard({
             <button
               className="mobile-nav-toggle"
               onClick={() => setSidebarOpen(true)}
+              aria-label="Ouvrir le menu"
               title="Ouvrir le menu"
             >
               <svg
@@ -744,6 +745,7 @@ export default function DirectorDashboard({
             </button>
             <div className="year-selector">
               <select
+                aria-label="Année scolaire"
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(e.target.value)}
               >
@@ -954,7 +956,7 @@ export default function DirectorDashboard({
                       </div>
                       <form onSubmit={handleAddLevel} className="compact-form">
                         <div className="form-group-row">
-                          <input
+                          <input aria-label="Nom du nouveau niveau"
                             type="text"
                             placeholder="Ex: 6ème, Seconde..."
                             value={newLevel.nom}
@@ -963,7 +965,7 @@ export default function DirectorDashboard({
                             }
                             required
                           />
-                          <input
+                          <input aria-label="Cycle du nouveau niveau"
                             type="text"
                             placeholder="Cycle (ex: College)"
                             value={newLevel.cycle}
@@ -974,7 +976,7 @@ export default function DirectorDashboard({
                               })
                             }
                           />
-                          <input
+                          <input aria-label="Ordre du nouveau niveau"
                             type="number"
                             placeholder="Ordre"
                             value={newLevel.ordre}
@@ -997,7 +999,7 @@ export default function DirectorDashboard({
                           <div key={niv.id} className="list-item-row">
                             {editNiveauId === niv.id ? (
                               <div className="inline-edit-form">
-                                <input
+                                <input aria-label="Modifier le nom du niveau"
                                   type="text"
                                   value={editNiveauForm.nom}
                                   onChange={(e) =>
@@ -1008,7 +1010,7 @@ export default function DirectorDashboard({
                                   }
                                   placeholder="Nom"
                                 />
-                                <input
+                                <input aria-label="Modifier le cycle du niveau"
                                   type="text"
                                   value={editNiveauForm.cycle}
                                   onChange={(e) =>
@@ -1019,7 +1021,7 @@ export default function DirectorDashboard({
                                   }
                                   placeholder="Cycle"
                                 />
-                                <input
+                                <input aria-label="Modifier l’ordre du niveau"
                                   type="number"
                                   value={editNiveauForm.ordre}
                                   onChange={(e) =>
@@ -1093,7 +1095,7 @@ export default function DirectorDashboard({
                           Année scolaire : <strong>{selectedYear}</strong>
                         </p>
                         <div className="form-group-row">
-                          <input
+                          <input aria-label="Nom de la nouvelle classe"
                             type="text"
                             placeholder="Nom de classe (ex: 6ème A)"
                             value={newClass.nom}
@@ -1102,7 +1104,7 @@ export default function DirectorDashboard({
                             }
                             required
                           />
-                          <select
+                          <select aria-label="Niveau de la nouvelle classe"
                             value={newClass.niveauId}
                             onChange={(e) =>
                               setNewClass({
@@ -1134,7 +1136,7 @@ export default function DirectorDashboard({
                             <div key={cls.id} className="list-item-row">
                               {editClasseId === cls.id ? (
                                 <div className="inline-edit-form">
-                                  <input
+                                  <input aria-label="Modifier le nom de la classe"
                                     type="text"
                                     value={editClasseForm.nom}
                                     onChange={(e) =>
@@ -1145,7 +1147,7 @@ export default function DirectorDashboard({
                                     }
                                     placeholder="Nom"
                                   />
-                                  <select
+                                  <select aria-label="Modifier le niveau de la classe"
                                     value={editClasseForm.niveauId}
                                     onChange={(e) =>
                                       setEditClasseForm({
@@ -1161,7 +1163,7 @@ export default function DirectorDashboard({
                                       </option>
                                     ))}
                                   </select>
-                                  <input
+                                  <input aria-label="Modifier l’année scolaire de la classe"
                                     type="text"
                                     value={editClasseForm.anneeScolaire}
                                     onChange={(e) =>
@@ -1252,8 +1254,8 @@ export default function DirectorDashboard({
                   <form onSubmit={handleAddMatiere} className="inline-add-form">
                     <div className="form-grid-three">
                       <div className="form-field">
-                        <label>Nom de la matière</label>
-                        <input
+                        <label htmlFor="dir-nom-de-la-matiere">Nom de la matière</label>
+                        <input id="dir-nom-de-la-matiere"
                           type="text"
                           placeholder="Ex: Mathématiques, Français..."
                           value={newMatiere.nom}
@@ -1267,8 +1269,8 @@ export default function DirectorDashboard({
                         />
                       </div>
                       <div className="form-field">
-                        <label>Code matière</label>
-                        <input
+                        <label htmlFor="dir-code-matiere">Code matière</label>
+                        <input id="dir-code-matiere"
                           type="text"
                           placeholder="Ex: MATH, FR"
                           value={newMatiere.code}
@@ -1281,8 +1283,8 @@ export default function DirectorDashboard({
                         />
                       </div>
                       <div className="form-field">
-                        <label>Coefficient</label>
-                        <input
+                        <label htmlFor="dir-coefficient">Coefficient</label>
+                        <input id="dir-coefficient"
                           type="number"
                           value={newMatiere.coefficient}
                           onChange={(e) =>
@@ -1325,7 +1327,7 @@ export default function DirectorDashboard({
                             {editMatiereId === m.id ? (
                               <>
                                 <td>
-                                  <input
+                                  <input aria-label="Modifier le code de la matière"
                                     type="text"
                                     value={editMatiereForm.code}
                                     onChange={(e) =>
@@ -1339,7 +1341,7 @@ export default function DirectorDashboard({
                                   />
                                 </td>
                                 <td>
-                                  <input
+                                  <input aria-label="Modifier le nom de la matière"
                                     type="text"
                                     value={editMatiereForm.nom}
                                     onChange={(e) =>
@@ -1353,7 +1355,7 @@ export default function DirectorDashboard({
                                   />
                                 </td>
                                 <td>
-                                  <input
+                                  <input aria-label="Modifier le coefficient de la matière"
                                     type="number"
                                     value={editMatiereForm.coefficient}
                                     onChange={(e) =>
@@ -1449,8 +1451,8 @@ export default function DirectorDashboard({
                       </div>
                       <form onSubmit={handleAddStaff} className="vertical-form">
                         <div className="form-field">
-                          <label>Nom</label>
-                          <input
+                          <label htmlFor="dir-nom">Nom</label>
+                          <input id="dir-nom"
                             type="text"
                             value={newStaff.nom}
                             onChange={(e) =>
@@ -1460,8 +1462,8 @@ export default function DirectorDashboard({
                           />
                         </div>
                         <div className="form-field">
-                          <label>Prénom</label>
-                          <input
+                          <label htmlFor="dir-prenom">Prénom</label>
+                          <input id="dir-prenom"
                             type="text"
                             value={newStaff.prenom}
                             onChange={(e) =>
@@ -1474,8 +1476,8 @@ export default function DirectorDashboard({
                           />
                         </div>
                         <div className="form-field">
-                          <label>Adresse email professionnelle</label>
-                          <input
+                          <label htmlFor="dir-adresse-email-professionnelle">Adresse email professionnelle</label>
+                          <input id="dir-adresse-email-professionnelle"
                             type="email"
                             value={newStaff.email}
                             onChange={(e) =>
@@ -1488,8 +1490,8 @@ export default function DirectorDashboard({
                           />
                         </div>
                         <div className="form-field">
-                          <label>Téléphone</label>
-                          <input
+                          <label htmlFor="dir-telephone">Téléphone</label>
+                          <input id="dir-telephone"
                             type="text"
                             value={newStaff.telephone}
                             onChange={(e) =>
@@ -1501,8 +1503,8 @@ export default function DirectorDashboard({
                           />
                         </div>
                         <div className="form-field">
-                          <label>Rôle</label>
-                          <select
+                          <label htmlFor="dir-role">Rôle</label>
+                          <select id="dir-role"
                             value={newStaff.role}
                             onChange={(e) =>
                               setNewStaff({
@@ -1572,8 +1574,17 @@ export default function DirectorDashboard({
                         {admissions.map((adm) => (
                           <div
                             key={adm.id}
+                            role="button"
+                            tabIndex={0}
+                            aria-pressed={selectedAdmission?.id === adm.id}
                             className={`admission-card-row ${selectedAdmission?.id === adm.id ? "selected" : ""}`}
                             onClick={() => setSelectedAdmission(adm)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setSelectedAdmission(adm);
+                              }
+                            }}
                           >
                             <div className="adm-avatar-circle">
                               {adm.prenom?.[0]}
@@ -1633,8 +1644,8 @@ export default function DirectorDashboard({
                           </div>
 
                           <div className="validation-box-action">
-                            <label>Affecter à une classe pour valider :</label>
-                            <select
+                            <label htmlFor="dir-affecter-a-une-classe-pour-valider">Affecter à une classe pour valider :</label>
+                            <select id="dir-affecter-a-une-classe-pour-valider"
                               value={assignClassId}
                               onChange={(e) => setAssignClassId(e.target.value)}
                               required
@@ -1709,8 +1720,8 @@ export default function DirectorDashboard({
                   >
                     <div className="form-grid-two">
                       <div className="form-field">
-                        <label>Nom de l'établissement</label>
-                        <input
+                        <label htmlFor="dir-nom-de-l-etablissement">Nom de l'établissement</label>
+                        <input id="dir-nom-de-l-etablissement"
                           type="text"
                           value={etabForm.nom}
                           onChange={(e) =>
@@ -1720,8 +1731,8 @@ export default function DirectorDashboard({
                         />
                       </div>
                       <div className="form-field">
-                        <label>Type d'établissement</label>
-                        <select
+                        <label htmlFor="dir-type-d-etablissement">Type d'établissement</label>
+                        <select id="dir-type-d-etablissement"
                           value={etabForm.type}
                           onChange={(e) =>
                             setEtabForm({
@@ -1739,8 +1750,8 @@ export default function DirectorDashboard({
                         </select>
                       </div>
                       <div className="form-field">
-                        <label>Adresse physique</label>
-                        <input
+                        <label htmlFor="dir-adresse-physique">Adresse physique</label>
+                        <input id="dir-adresse-physique"
                           type="text"
                           value={etabForm.adresse}
                           onChange={(e) =>
@@ -1752,8 +1763,8 @@ export default function DirectorDashboard({
                         />
                       </div>
                       <div className="form-field">
-                        <label>Numéro de téléphone</label>
-                        <input
+                        <label htmlFor="dir-numero-de-telephone">Numéro de téléphone</label>
+                        <input id="dir-numero-de-telephone"
                           type="text"
                           value={etabForm.telephone}
                           onChange={(e) =>
@@ -1765,8 +1776,8 @@ export default function DirectorDashboard({
                         />
                       </div>
                       <div className="form-field">
-                        <label>Adresse email de contact</label>
-                        <input
+                        <label htmlFor="dir-adresse-email-de-contact">Adresse email de contact</label>
+                        <input id="dir-adresse-email-de-contact"
                           type="email"
                           value={etabForm.email}
                           onChange={(e) =>
@@ -1782,8 +1793,8 @@ export default function DirectorDashboard({
 
                     <div className="form-grid-two">
                       <div className="form-field">
-                        <label>Frais de première inscription (AR / €)</label>
-                        <input
+                        <label htmlFor="dir-frais-de-premiere-inscription-ar">Frais de première inscription (AR / €)</label>
+                        <input id="dir-frais-de-premiere-inscription-ar"
                           type="number"
                           value={etabForm.fraisInscription}
                           onChange={(e) =>
@@ -1796,8 +1807,8 @@ export default function DirectorDashboard({
                         />
                       </div>
                       <div className="form-field">
-                        <label>Frais de réinscription (annuels)</label>
-                        <input
+                        <label htmlFor="dir-frais-de-reinscription-annuels">Frais de réinscription (annuels)</label>
+                        <input id="dir-frais-de-reinscription-annuels"
                           type="number"
                           value={etabForm.fraisReinscription}
                           onChange={(e) =>
@@ -1827,8 +1838,8 @@ export default function DirectorDashboard({
                   >
                     <div className="form-grid-two">
                       <div className="form-field">
-                        <label>Mode de notation</label>
-                        <select
+                        <label htmlFor="dir-mode-de-notation">Mode de notation</label>
+                        <select id="dir-mode-de-notation"
                           value={notationForm.mode}
                           onChange={(e) =>
                             setNotationForm({
@@ -1842,8 +1853,8 @@ export default function DirectorDashboard({
                         </select>
                       </div>
                       <div className="form-field">
-                        <label>Seuil de rattrapage / 20</label>
-                        <input
+                        <label htmlFor="dir-seuil-de-rattrapage-20">Seuil de rattrapage / 20</label>
+                        <input id="dir-seuil-de-rattrapage-20"
                           type="number"
                           min="0"
                           max="20"

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useId } from "react";
 
 // "Terminale" == "terminale" == "Términale"
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -21,6 +21,9 @@ export default function Combobox<T>({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
+  const suffix = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const inputId = `combo-input-${suffix}`;
+  const listboxId = `combo-listbox-${suffix}`;
 
   // Clic à l'extérieur : on ferme et on restaure le texte de la sélection
   useEffect(() => {
@@ -64,11 +67,15 @@ export default function Combobox<T>({
 
   return (
     <div className="combo" ref={ref}>
-      <label className="form-label">{label}</label>
+      <label className="form-label" htmlFor={inputId}>{label}</label>
       <input
+        id={inputId}
         className="form-input"
         role="combobox"
         aria-expanded={open}
+        aria-controls={listboxId}
+        aria-autocomplete="list"
+        aria-activedescendant={open && filtered[active] ? `${listboxId}-opt-${active}` : undefined}
         autoComplete="off"
         placeholder={placeholder}
         value={query}
@@ -86,13 +93,14 @@ export default function Combobox<T>({
       />
 
       {open && (
-        <ul className="combo-list" role="listbox">
+        <ul className="combo-list" id={listboxId} role="listbox" aria-label={label}>
           {filtered.length === 0 ? (
             <li className="combo-empty">Aucun résultat</li>
           ) : (
             filtered.map((o, i) => (
               <li
                 key={getKey(o)}
+                id={`${listboxId}-opt-${i}`}
                 role="option"
                 aria-selected={value ? getKey(value) === getKey(o) : false}
                 className={`combo-item ${i === active ? "active" : ""}`}

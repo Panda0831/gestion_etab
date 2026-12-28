@@ -622,6 +622,7 @@ export default function Messagerie({ user }: { user: User }) {
                   {peutCreer && (
                     <div className="msg-member-add">
                       <select
+                        aria-label="Membre à ajouter à la discussion"
                         value={addMembreId}
                         onChange={(e) => setAddMembreId(e.target.value)}
                       >
@@ -735,6 +736,7 @@ export default function Messagerie({ user }: { user: User }) {
                       📎 Joindre
                     </button>
                     <input
+                      aria-label="Message à envoyer"
                       className="msg-composer-input"
                       maxLength={5000}
                       placeholder="Écrire un message…"

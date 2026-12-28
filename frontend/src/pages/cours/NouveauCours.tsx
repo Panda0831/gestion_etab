@@ -178,8 +178,8 @@ export default function CoursForm() {
         </div>
 
         <div>
-          <label className="form-label">Titre</label>
-          <input
+          <label htmlFor="nc-titre" className="form-label">Titre</label>
+          <input id="nc-titre"
             className="form-input"
             value={titre}
             onChange={(e) => setTitre(e.target.value)}
@@ -189,8 +189,8 @@ export default function CoursForm() {
         </div>
 
         <div>
-          <label className="form-label">Contenu</label>
-          <textarea
+          <label htmlFor="nc-contenu" className="form-label">Contenu</label>
+          <textarea id="nc-contenu"
             className="form-input"
             rows={8}
             value={contenu}

@@ -200,14 +200,14 @@ function Login({ onLoginSuccess, onLogout, currentUser }: LoginProps) {
                   <h3>Espace de Connexion</h3>
                   <p>
                     Pas encore de compte ?{" "}
-                    <motion.span
+                    <motion.button type="button"
                       className="form-toggle-link"
                       onClick={() => navigate("/inscription")}
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}
                     >
                       Créer un compte
-                    </motion.span>
+                    </motion.button>
                   </p>
                 </div>
               </FadeIn>
@@ -241,6 +241,8 @@ function Login({ onLoginSuccess, onLogout, currentUser }: LoginProps) {
                       type="button"
                       className="input-toggle-password"
                       onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                      aria-pressed={showPassword}
                       whileHover={{ scale: 1.15 }}
                       whileTap={{ scale: 0.9 }}
                     >

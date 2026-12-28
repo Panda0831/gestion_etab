@@ -6,11 +6,12 @@ import { Cours, CoursMedia } from "../../types/cours";
 import { getEleveByUserId } from "../../services/eleveService";
 import { getCoursByClasse } from "../../services/pedagogieService";
 import MediaViewer from "../../components/MediaViewer";
+import { useDialogA11y } from "../../hooks/useDialogA11y";
 import "./CoursEleve.css";
 
 interface CoursEleveProps {
   user: User;
-  onLogout?: () => voaid;
+  onLogout?: () => void;
 }
 
 export default function CoursEleve({ user }: CoursEleveProps) {
@@ -21,6 +22,7 @@ export default function CoursEleve({ user }: CoursEleveProps) {
 
   const [matiereId, setMatiereId] = useState<string | null>(null); // null = toutes
   const [selected, setSelected] = useState<Cours | null>(null);
+  const dialogRef = useDialogA11y({ open: Boolean(selected), onClose: () => setSelected(null) });
 
   useEffect(() => {
     let cancelled = false;
@@ -132,7 +134,11 @@ export default function CoursEleve({ user }: CoursEleveProps) {
             onClick={() => setSelected(null)}
           >
             <motion.div
+              ref={dialogRef}
               className="cours-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-label={selected.titre || "Détail du cours"}
               initial={{ y: 40, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 40, opacity: 0 }}

@@ -190,7 +190,7 @@
 
 .mc-badge--membre {
   background: #ecfdf5;
-  color: #059669;
+  color: #047857;
 }
 
 /* ---------- Footer de carte (actions) ---------- */
@@ -255,7 +255,7 @@
 /* Danger (rouge) */
 .mc-btn--danger {
   background: #ffffff;
-  color: #ef4444;
+  color: #b91c1c;
   border-color: #fecaca;
 }
 .mc-btn--danger:hover:not(:disabled) {
@@ -281,7 +281,7 @@
   border-radius: 12px;
   padding: 32px 24px;
   text-align: center;
-  color: #94a3b8;
+  color: #475569;
   font-size: 0.85rem;
 }
 

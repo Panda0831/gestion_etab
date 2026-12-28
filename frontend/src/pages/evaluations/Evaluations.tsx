@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useDialogA11y } from "../../hooks/useDialogA11y";
 import { User } from "../../types/auth";
 import { Classe, Matiere } from "../../types/structure";
 import {
@@ -76,6 +77,7 @@ export default function Evaluations({ user }: EvaluationsProps) {
   const [saving, setSaving] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
+  const formDialogRef = useDialogA11y<HTMLFormElement>({ open: formOpen, onClose: () => setFormOpen(false) });
   const [editing, setEditing] = useState<Evaluation | null>(null);
   const [form, setForm] = useState({
     titre: "",
@@ -454,6 +456,7 @@ export default function Evaluations({ user }: EvaluationsProps) {
                           max="20"
                           step="0.25"
                           className="eval-note-input"
+                          aria-label={`Note de ${eleve.prenom} ${eleve.nom}`}
                           placeholder="—"
                           value={saisie[eleve.id]?.valeur ?? ""}
                           onChange={(e) =>
@@ -472,6 +475,7 @@ export default function Evaluations({ user }: EvaluationsProps) {
                           type="text"
                           maxLength={500}
                           className="eval-app-input"
+                          aria-label={`Appréciation pour ${eleve.prenom} ${eleve.nom}`}
                           placeholder="Appréciation…"
                           value={saisie[eleve.id]?.appreciation ?? ""}
                           onChange={(e) =>
@@ -497,12 +501,16 @@ export default function Evaluations({ user }: EvaluationsProps) {
       {formOpen && (
         <div className="eval-overlay" onClick={() => setFormOpen(false)}>
           <form
+            ref={formDialogRef}
             className="eval-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="eval-modal-title"
             onSubmit={submitForm}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="eval-modal-header">
-              <h2>{editing ? "Modifier l’évaluation" : "Nouvelle évaluation"}</h2>
+              <h2 id="eval-modal-title">{editing ? "Modifier l’évaluation" : "Nouvelle évaluation"}</h2>
               <button
                 type="button"
                 className="eval-close"
