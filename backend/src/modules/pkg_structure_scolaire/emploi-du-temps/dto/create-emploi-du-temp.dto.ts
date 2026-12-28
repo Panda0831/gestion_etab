@@ -11,17 +11,17 @@ import {
 } from 'class-validator';
 
 export class CreateEmploiDuTempDto {
-  @ApiProperty({ example: 'uuid-de-la-classe' })
+  @ApiProperty({ example: '7b9e8d21-4c3a-4f1e-9d2b-8a1f6e5c4d3b' })
   @IsUUID()
   @IsNotEmpty()
   classeId: string;
 
-  @ApiProperty({ example: 'uuid-de-la-matiere' })
+  @ApiProperty({ example: '2f4e6d8c-1a3b-4957-8675-4321fedcba98' })
   @IsUUID()
   @IsNotEmpty()
   matiereId: string;
 
-  @ApiPropertyOptional({ example: 'uuid-du-professeur' })
+  @ApiPropertyOptional({ example: '2f4e6d8c-1a3b-4957-8675-4321fedcba98' })
   @IsUUID()
   @IsOptional()
   professeurId?: string;

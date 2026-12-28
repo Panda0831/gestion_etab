@@ -14,7 +14,7 @@ import {
 } from 'class-validator';
 
 export class NoteSaisieDto {
-  @ApiProperty({ example: 'uuid-eleve' })
+  @ApiProperty({ example: '2f4e6d8c-1a3b-4957-8675-4321fedcba98' })
   @IsUUID()
   eleveId: string;
 
@@ -33,7 +33,7 @@ export class NoteSaisieDto {
 }
 
 export class BulkNotesDto {
-  @ApiProperty({ example: 'uuid-evaluation' })
+  @ApiProperty({ example: '3fa85f64-5717-4562-b3fc-2c963f66afa6' })
   @IsUUID()
   evaluationId: string;
 

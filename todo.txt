@@ -191,7 +191,7 @@ Légende :
 [x] docker-compose de production (Postgres, Redis, backend, frontend, reverse proxy) — docker-compose.prod.yml + Nginx (proxy API, Swagger, Socket.io, SPA)
 [x] Variables d'environnement documentées (.env.example complet, .env ignoré par Git)
 [x] README principal : installation, démarrage, rôles, endpoints, dépannage
-[ ] Documentation API (Swagger) avec exemples et schémas de réponse
+[x] Documentation API (Swagger) avec exemples et schémas de réponse
 [ ] Internationalisation : interface intégralement en français (messages d'erreur inclus)
 [ ] Responsive design vérifié (mobile / tablette / desktop) sur tous les espaces
 [ ] Accessibilité de base (labels, contrastes, navigation clavier)

@@ -9,7 +9,7 @@ import {
 } from 'class-validator';
 
 export class CreateClasseDto {
-  @ApiProperty({ example: 'uuid-niveau' })
+  @ApiProperty({ example: '9a8b7c6d-5e4f-4321-8a9b-0c1d2e3f4a5b' })
   @IsUUID()
   @IsNotEmpty()
   niveauId: string;

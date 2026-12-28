@@ -10,17 +10,17 @@ import {
 import { Sexe, StatutInscription } from '@prisma/client';
 
 export class CreateEleveDto {
-  @ApiProperty({ example: 'uuid-utilisateur' })
+  @ApiProperty({ example: '7b9e8d21-4c3a-4f1e-9d2b-8a1f6e5c4d3b' })
   @IsUUID()
   @IsNotEmpty()
   utilisateurId: string;
 
-  @ApiPropertyOptional({ example: 'uuid-classe' })
+  @ApiPropertyOptional({ example: '3fa85f64-5717-4562-b3fc-2c963f66afa6' })
   @IsUUID()
   @IsOptional()
   classeId?: string;
 
-  @ApiPropertyOptional({ example: 'uuid-parent' })
+  @ApiPropertyOptional({ example: '3fa85f64-5717-4562-b3fc-2c963f66afa6' })
   @IsUUID()
   @IsOptional()
   parentId?: string;

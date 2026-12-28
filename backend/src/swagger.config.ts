@@ -1,0 +1,102 @@
+import { INestApplication } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+
+export const SWAGGER_PATH = 'api';
+
+/**
+ * Construit la configuration OpenAPI (tags par domaine, sécurité JWT, serveurs).
+ */
+export function buildSwaggerConfig() {
+  return new DocumentBuilder()
+    .setTitle('API Gestion Établissement')
+    .setDescription(
+      [
+        "# API REST — Système de gestion d’établissement scolaire",
+        '',
+        '## Authentification',
+        '1. Appeler `POST /auth/login` avec `email` et `motDePasse` (route publique).',
+        '2. Récupérer le champ `accessToken` de la réponse.',
+        '3. Cliquer sur **Authorize** en haut de cette page et coller le jeton (sans le préfixe `Bearer `).',
+        '',
+        '## Contrôle d’accès par rôles',
+        'Les rôles sont `DIRECTEUR`, `SECRETAIRE`, `COMPTABLE`, `PROFESSEUR`, `ELEVE`, `PARENT`.',
+        'Une action interdite à votre rôle renvoie `403` ; un jeton absent ou expiré renvoie `401`.',
+        'Les données sont automatiquement limitées à l’établissement de l’utilisateur connecté.',
+        '',
+        '## Format des réponses',
+        '- Les champs `Decimal` Prisma (montants, notes, moyennes, coefficients) sont sérialisés en **chaînes** JSON (ex. `"15.50"`).',
+        '- Les erreurs suivent un format uniforme : `statusCode`, `message` (chaîne ou tableau), `error`, `timestamp`, `path`.',
+        '- La pagination (ex. `GET /eleve`) renvoie `{ data, total, page, limit, totalPages }`.',
+        '',
+        '## Temps réel',
+        'La messagerie instantanée utilise **Socket.io** sur le namespace `/messagerie` (hors REST).',
+      ].join('\n'),
+    )
+    .setVersion('1.0.0')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        in: 'header',
+        name: 'Authorization',
+        description:
+          'Jeton JWT obtenu via POST /auth/login (champ accessToken). Valide 7 jours par défaut.',
+      },
+      'bearer',
+    )
+    .addServer('/', 'Serveur courant (même origine que cette page)')
+    .addServer('http://localhost:3000', 'Développement local (accès direct à l’API)')
+    .addTag('Auth', 'Connexion, inscription et profil utilisateur')
+    .addTag('Dashboard', 'Indicateurs, activités récentes et événements à venir')
+    .addTag('Système', 'État et informations générales de l’API')
+    .addTag('Utilisateurs', 'Comptes utilisateurs de l’établissement')
+    .addTag('Élèves', 'Inscriptions, admissions, dossiers élèves et suivi parent')
+    .addTag('Parents', 'Profils des parents d’élèves')
+    .addTag('Pointage', 'Présences et absences des enseignants')
+    .addTag('Établissements', 'Paramètres généraux de l’établissement')
+    .addTag('Niveaux scolaires', 'Niveaux d’enseignement (6ème, 5ème…)')
+    .addTag('Classes', 'Classes et salles par niveau et année scolaire')
+    .addTag('Matières', 'Matières enseignées et coefficients')
+    .addTag('Affectations professeur / matière', 'Affectations des enseignants par matière et classe')
+    .addTag('Emploi du temps', 'Créneaux hebdomadaires des classes et enseignants')
+    .addTag('Cours', 'Cours, chapitres et supports pédagogiques (fichiers MinIO)')
+    .addTag('Cours médias', 'Métadonnées des fichiers multimédias associés aux cours')
+    .addTag('Évaluations', 'Devoirs, contrôles, examens et barèmes')
+    .addTag('Notes', 'Saisie unitaire ou par lot des notes et appréciations')
+    .addTag('Paramètres de notation', 'Modes de calcul et seuils de rattrapage')
+    .addTag('Bulletins', 'Génération, consultation, modification et export PDF des bulletins')
+    .addTag('Détails bulletin', 'Lignes de notes agrégées par bulletin')
+    .addTag('Transactions financières', 'Écolages, inscriptions et validation comptable')
+    .addTag('MVola', 'Intégration paiement mobile MVola')
+    .addTag('Orange Money', 'Intégration paiement mobile Orange Money')
+    .addTag('Communications', 'Annonces et communications officielles')
+    .addTag('Discussions', 'Fil de discussion de la messagerie')
+    .addTag('Membres de discussion', 'Participants d’une discussion')
+    .addTag('Messages', 'Messages de la messagerie (avec pièces jointes)')
+    .addTag('Clubs & Événements', 'Vie associative et événements scolaires')
+    .addTag('Agenda des activités', 'Activités planifiées dans les clubs et événements')
+    .addTag('Membres de clubs', 'Adhésions des membres aux clubs')
+    .addTag('Organisateurs d’événements', 'Organisateurs d’événements')
+    .addTag('Fournitures', 'Listes de fournitures scolaires par niveau')
+    .addTag('Reporting pédagogique', 'Exports et rapports statistiques')
+    .addTag('Audit logs', 'Journal d’audit des actions sensibles')
+    .addTag('Email', 'Service de notification par email')
+    .addTag('Stockage S3 (MinIO)', 'Opérations sur le stockage objet MinIO')
+    .build();
+}
+
+export function setupSwagger(app: INestApplication): void {
+  const document = SwaggerModule.createDocument(app, buildSwaggerConfig());
+  SwaggerModule.setup(SWAGGER_PATH, app, document, {
+    customSiteTitle: 'Documentation API — Gestion Établissement',
+    swaggerOptions: {
+      persistAuthorization: true,
+      tagsSorter: 'alpha',
+      operationsSorter: 'alpha',
+      docExpansion: 'none',
+      filter: true,
+      displayRequestDuration: true,
+    },
+  });
+}

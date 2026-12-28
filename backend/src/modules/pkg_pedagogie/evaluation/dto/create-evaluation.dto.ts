@@ -15,11 +15,11 @@ import {
 import { Type } from 'class-transformer';
 
 export class CreateEvaluationDto {
-  @ApiProperty({ example: 'uuid-matiere' })
+  @ApiProperty({ example: '9a8b7c6d-5e4f-4321-8a9b-0c1d2e3f4a5b' })
   @IsUUID()
   matiereId: string;
 
-  @ApiProperty({ example: 'uuid-classe' })
+  @ApiProperty({ example: '3fa85f64-5717-4562-b3fc-2c963f66afa6' })
   @IsUUID()
   classeId: string;
 

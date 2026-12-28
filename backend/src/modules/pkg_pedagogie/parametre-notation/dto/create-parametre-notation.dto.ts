@@ -10,7 +10,7 @@ import {
 import { ModeNotation, TypeEtablissement } from '@prisma/client';
 
 export class CreateParametreNotationDto {
-  @ApiProperty({ example: 'uuid-etablissement' })
+  @ApiProperty({ example: 'c1d2e3f4-a5b6-4789-8c7d-6e5f4a3b2c1d' })
   @IsUUID()
   etablissementId: string;
 
@@ -18,7 +18,7 @@ export class CreateParametreNotationDto {
   @IsEnum(TypeEtablissement)
   typeEtablissement: TypeEtablissement;
 
-  @ApiProperty({ enum: ModeNotation, example: ModeNotation.DEFAUT })
+  @ApiPropertyOptional({ enum: ModeNotation, example: ModeNotation.DEFAUT })
   @IsEnum(ModeNotation)
   @IsOptional()
   mode?: ModeNotation;

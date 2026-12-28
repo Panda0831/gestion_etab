@@ -9,7 +9,7 @@ import {
 import { StatutPointage } from '@prisma/client';
 
 export class CreatePointageDto {
-  @ApiProperty({ example: 'uuid-professeur' })
+  @ApiProperty({ example: 'c1d2e3f4-a5b6-4789-8c7d-6e5f4a3b2c1d' })
   @IsUUID()
   @IsNotEmpty()
   professeurId: string;
