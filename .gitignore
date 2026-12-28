@@ -37,6 +37,8 @@ __pycache__/
 .parcel-cache/
 
 # Database Files (Local DBs, Dumps)
+/backups/
+*.sql.gz
 *.db
 *.sqlite
 *.sqlite3

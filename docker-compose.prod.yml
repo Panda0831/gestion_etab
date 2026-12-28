@@ -110,6 +110,31 @@ services:
         condition: service_healthy
     networks: [interne]
 
+  # Sauvegardes PostgreSQL planifiées : activer avec --profile backup
+  # (docker compose -f docker-compose.prod.yml --profile backup up -d)
+  backup:
+    image: postgres:15-alpine
+    profiles: ["backup"]
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis}
+      POSTGRES_DB: ${POSTGRES_DB:-gestion_etab}
+      BACKUP_DIR: /backups
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+      BACKUP_INITIAL_DELAY_SECONDS: ${BACKUP_INITIAL_DELAY_SECONDS:-30}
+    volumes:
+      - pg_backups:/backups
+      - ./docker/backup/backup-loop.sh:/usr/local/bin/backup-loop.sh:ro
+    command: ["/bin/sh", "/usr/local/bin/backup-loop.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [interne]
+
 networks:
   interne:
     driver: bridge
@@ -118,3 +143,4 @@ volumes:
   postgres_data:
   redis_data:
   minio_data:
+  pg_backups:

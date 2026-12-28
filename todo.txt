@@ -195,7 +195,7 @@ Légende :
 [x] Internationalisation : interface intégralement en français (messages d'erreur inclus)
 [ ] Responsive design vérifié (mobile / tablette / desktop) sur tous les espaces
 [x] Accessibilité de base (labels, contrastes, navigation clavier)
-[ ] Sauvegardes PostgreSQL automatisées + procédure de restauration documentée
+[x] Sauvegardes PostgreSQL automatisées + procédure de restauration documentée
 
 ================================================================================
 = 10. PLAN D'EXÉCUTION SUGGÉRÉ                                                =

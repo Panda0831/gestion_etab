@@ -9,6 +9,7 @@ Système complet de gestion d'établissement scolaire : administration, structur
 - [Installation et configuration](#installation-et-configuration)
 - [Démarrage en développement](#démarrage-en-développement)
 - [Déploiement Docker de production](#déploiement-docker-de-production)
+- [Sauvegardes et restauration](#sauvegardes-et-restauration)
 - [Rôles et contrôle d'accès](#rôles-et-contrôle-daccès)
 - [Principaux endpoints de l'API](#principaux-endpoints-de-lapi)
 - [Temps réel (Socket.io)](#temps-réel-socketio)
@@ -151,6 +152,29 @@ La stack de production (`docker-compose.prod.yml`) comprend :
 
 Pour un domaine HTTPS avec certificat TLS, placer un reverse proxy TLS (Caddy, Traefik ou Nginx certbot) devant le port `HTTP_PORT` et adapter `APP_URL`, `MINIO_PUBLIC_URL` et `CORS_ORIGIN` en `https://`.
 
+## Sauvegardes et restauration
+
+Les scripts `scripts/backup-db.sh` et `scripts/restore-db.sh` gèrent les sauvegardes compressées (`.sql.gz`) et la restauration transactionnelle de PostgreSQL, en local comme dans Docker.
+
+```bash
+# Sauvegarde immédiate (détecte automatiquement Docker Compose / conteneur)
+npm run db:backup
+
+# Sauvegarde explicite en production (Compose prod)
+./scripts/backup-db.sh --compose-file docker-compose.prod.yml
+
+# Restauration (exige --yes en non interactif, ou de taper « OUI » au terminal)
+npm run db:restore -- ./backups/gestion_etab_gestion_etab_YYYYMMDD_HHMMSS.sql.gz --yes
+```
+
+Sauvegarde planifiée en production (service Docker dédié sur le profil `backup`, rétention `BACKUP_RETENTION_DAYS` jours, intervalle `BACKUP_INTERVAL_HOURS` heures) :
+
+```bash
+docker compose -f docker-compose.prod.yml --profile backup up -d
+```
+
+La procédure complète — restauration de secours pas à pas avec arrêt/reprise des services, vérifications post-restauration, restauration sur serveur neuf ou base jetable, copie hors site et sauvegarde MinIO — est documentée dans **[docs/sauvegardes.md](docs/sauvegardes.md)**.
+
 ## Rôles et contrôle d'accès
 
 Authentification par jeton **JWT Bearer** (`Authorization: Bearer <token>`). Deux gardes globales (`APP_GUARD`) protègent l'API :
@@ -209,6 +233,8 @@ La messagerie instantanée et les notifications utilisent **Socket.io** sur le n
 | `npm run prisma:generate` | Génère Prisma Client |
 | `npm run prisma:migrate` | Crée et applique une migration en développement |
 | `npm run prisma:studio` | Ouvre Prisma Studio (interface BDD) |
+| `npm run db:backup` | Sauvegarde compressée de PostgreSQL (`scripts/backup-db.sh`) |
+| `npm run db:restore` | Restauration d'une archive PostgreSQL (`scripts/restore-db.sh`, `--yes` requis hors terminal) |
 | `npm run docker:up` / `npm run docker:down` | Démarre / arrête `docker-compose.yml` |
 | `npm test` | Tests unitaires backend (Jest) |
 | `npm run test:cov` | Couverture backend avec seuils bloquants |
@@ -274,7 +300,13 @@ Le backend joint MinIO via `MINIO_ENDPOINT:9000` (nom interne Docker), mais le n
 │   ├── nginx.conf            # Configuration Nginx de l'image frontend
 │   └── Dockerfile            # Build Vite + image Nginx statique
 ├── docker/
-│   └── reverse-proxy/        # Configuration Nginx du reverse proxy de production
+│   ├── reverse-proxy/        # Configuration Nginx du reverse proxy de production
+│   └── backup/               # Boucle de sauvegarde planifiée du service « backup »
+├── docs/
+│   └── sauvegardes.md        # Guide sauvegardes et procédure de restauration
+├── scripts/
+│   ├── backup-db.sh          # Sauvegarde PostgreSQL compressée + rotation
+│   └── restore-db.sh         # Restauration PostgreSQL transactionnelle sécurisée
 ├── prisma/
 │   ├── schema.prisma         # Modèle de données (modèles, enums, index)
 │   └── migrations/           # Migrations SQL versionnées
