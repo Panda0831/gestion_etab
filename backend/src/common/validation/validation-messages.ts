@@ -13,6 +13,8 @@ const LIBELLES_CHAMPS: Record<string, string> = {
   email: 'L’adresse email',
   motDePasse: 'Le mot de passe',
   password: 'Le mot de passe',
+  motDePasseActuel: 'Le mot de passe actuel',
+  nouveauMotDePasse: 'Le nouveau mot de passe',
   nom: 'Le nom',
   prenom: 'Le prénom',
   telephone: 'Le numéro de téléphone',
@@ -111,7 +113,8 @@ const MODELES: Record<string, ModeleContrainte> = {
   },
   isBoolean: {
     regex: '^${p} must be a boolean value$',
-    traduire: (label) => `${label} doit être une valeur booléenne (true ou false)`,
+    traduire: (label) =>
+      `${label} doit être une valeur booléenne (true ou false)`,
   },
   isArray: {
     regex: '^${p} must be an array$',
@@ -207,7 +210,10 @@ export function traduireMessageContrainte(
   message: string,
   propriete: string,
 ): string {
-  if (cleContrainte === 'unknownValue' || cleContrainte === 'nestedValidation') {
+  if (
+    cleContrainte === 'unknownValue' ||
+    cleContrainte === 'nestedValidation'
+  ) {
     if (/nested property|unknown value|either object or array/i.test(message)) {
       return `Le champ « ${propriete} » doit contenir uniquement des objets JSON valides`;
     }
@@ -289,7 +295,9 @@ export function extraireMessagesValidation(
 }
 
 /** Fabrique l'exception HTTP renvoyée par ValidationPipe, avec messages en français. */
-export function exceptionValidation(errors: ValidationError[]): BadRequestException {
+export function exceptionValidation(
+  errors: ValidationError[],
+): BadRequestException {
   const messages = extraireMessagesValidation(errors);
   return new BadRequestException(
     messages.length > 0

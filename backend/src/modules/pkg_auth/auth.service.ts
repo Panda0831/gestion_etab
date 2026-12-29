@@ -1,14 +1,17 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Utilisateur } from '@prisma/client';
+import { Prisma, Utilisateur } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { UpdateProfilDto } from './dto/update-profil.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 
 const SALT_ROUNDS = 10;
 
@@ -93,6 +96,96 @@ export class AuthService {
       throw new UnauthorizedException('Utilisateur introuvable');
     }
     return this.sanitize(user);
+  }
+
+  /**
+   * Met à jour les informations personnelles du compte connecté (`nom`, `prenom`, `telephone`).
+   * Ne modifie jamais `email`, `role`, `etablissementId`, `motDePasse` ni `actif`.
+   */
+  async updateProfile(userId: string, updateProfilDto: UpdateProfilDto) {
+    const user = await this.prisma.utilisateur.findUnique({
+      where: { id: userId },
+    });
+    if (!user) {
+      throw new UnauthorizedException('Utilisateur introuvable');
+    }
+
+    const data: Prisma.UtilisateurUpdateInput = {};
+    if (updateProfilDto.nom !== undefined) {
+      const nomNettoye = updateProfilDto.nom.trim();
+      if (!nomNettoye) {
+        throw new BadRequestException('Le nom ne doit pas être vide');
+      }
+      data.nom = nomNettoye;
+    }
+    if (updateProfilDto.prenom !== undefined) {
+      const prenomNettoye = updateProfilDto.prenom.trim();
+      if (!prenomNettoye) {
+        throw new BadRequestException('Le prénom ne doit pas être vide');
+      }
+      data.prenom = prenomNettoye;
+    }
+    if (updateProfilDto.telephone !== undefined) {
+      const telephoneNettoye = updateProfilDto.telephone.trim();
+      data.telephone = telephoneNettoye.length > 0 ? telephoneNettoye : null;
+    }
+
+    const updated = await this.prisma.utilisateur.update({
+      where: { id: userId },
+      data,
+      include: {
+        etablissement: { select: { id: true, nom: true, type: true } },
+        eleve: true,
+        parent: true,
+      },
+    });
+    return this.sanitize(updated);
+  }
+
+  /**
+   * Change le mot de passe du compte connecté après vérification du mot de passe actuel.
+   * Un mot de passe actuel erroné lève un 400 (et non un 401 afin de ne pas invalider la session JWT).
+   */
+  async changePassword(
+    userId: string,
+    changePasswordDto: ChangePasswordDto,
+  ): Promise<{ message: string }> {
+    const user = await this.prisma.utilisateur.findUnique({
+      where: { id: userId },
+    });
+    if (!user) {
+      throw new UnauthorizedException('Utilisateur introuvable');
+    }
+
+    const motDePasseValide = await bcrypt.compare(
+      changePasswordDto.motDePasseActuel,
+      user.motDePasse,
+    );
+    if (!motDePasseValide) {
+      throw new BadRequestException('Le mot de passe actuel est incorrect');
+    }
+
+    const memeMotDePasse = await bcrypt.compare(
+      changePasswordDto.nouveauMotDePasse,
+      user.motDePasse,
+    );
+    if (memeMotDePasse) {
+      throw new BadRequestException(
+        'Le nouveau mot de passe doit être différent du mot de passe actuel',
+      );
+    }
+
+    const hashedPassword = await bcrypt.hash(
+      changePasswordDto.nouveauMotDePasse,
+      SALT_ROUNDS,
+    );
+
+    await this.prisma.utilisateur.update({
+      where: { id: userId },
+      data: { motDePasse: hashedPassword },
+    });
+
+    return { message: 'Mot de passe modifié avec succès' };
   }
 
   private async findByCredentials(

@@ -84,7 +84,7 @@ Légende :
 [x] Modèles Prisma : Utilisateur, Parent, Eleve, Pointage
 [x] CRUD backend Utilisateur / Parent / Eleve / Pointage (controller + service + dto)
 [x] Page frontend /eleves (ListeEleve.tsx : API, filtres, pagination, changement de statut)
-[ ] Écran "Mon profil" : modification nom, prénom, téléphone, mot de passe
+[x] Écran "Mon profil" : modification nom, prénom, téléphone, mot de passe
 [ ] Authentification : mot de passe oublié / réinitialisation par email
 [ ] Invitation par email avec lien de création de compte (rôle présélectionné)
 [x] Activation / désactivation d'un compte (champ actif) + date de dernière connexion

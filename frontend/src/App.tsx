@@ -23,6 +23,7 @@ import Bulletins from "./pages/bulletins/Bulletins";
 import MesNotes from "./pages/notes/MesNotes";
 import Annonces from "./pages/communication/Annonces";
 import Messagerie from "./pages/messagerie/Messagerie";
+import MonProfil from "./pages/profil/MonProfil";
 
 
 const API_URL = "http://localhost:3000";
@@ -31,6 +32,7 @@ interface AnimatedRoutesProps {
   user: User | null;
   onLoginSuccess: (token: string, mockUser?: User | null) => Promise<void>;
   onLogout: () => void;
+  onProfileUpdated: (user: User) => void;
 }
 
 // Composant interne pour pouvoir utiliser useLocation
@@ -39,6 +41,7 @@ function AnimatedRoutes({
   user,
   onLoginSuccess,
   onLogout,
+  onProfileUpdated,
 }: AnimatedRoutesProps) {
   const location = useLocation();
 
@@ -177,6 +180,16 @@ function AnimatedRoutes({
             user ? <Messagerie user={user} /> : <Navigate to="/" replace />
           }
         />
+        <Route
+          path="/mon-profil"
+          element={
+            user ? (
+              <MonProfil user={user} onProfileUpdated={onProfileUpdated} />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
+        />
       </Routes>
     </AnimatePresence>
   );
@@ -224,6 +237,10 @@ function App() {
     setUser(null);
   };
 
+  const handleProfileUpdated = (updatedUser: User): void => {
+    setUser((prev) => (prev ? { ...prev, ...updatedUser } : prev));
+  };
+
   const isDirector = user?.role === "DIRECTEUR";
 
   return (
@@ -238,6 +255,7 @@ function App() {
               user={user}
               onLoginSuccess={handleLoginSuccess}
               onLogout={handleLogout}
+              onProfileUpdated={handleProfileUpdated}
             />
           </div>
         ) : (
@@ -246,6 +264,7 @@ function App() {
               user={user}
               onLoginSuccess={handleLoginSuccess}
               onLogout={handleLogout}
+              onProfileUpdated={handleProfileUpdated}
             />
           </main>
         )}

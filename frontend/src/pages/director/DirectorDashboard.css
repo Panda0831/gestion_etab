@@ -333,6 +333,15 @@
   align-items: center;
   gap: 11px;
   min-width: 0;
+  text-decoration: none;
+  flex: 1;
+  padding: 4px;
+  margin: -4px;
+  border-radius: var(--radius-sm);
+}
+
+.dir-user-profile:hover .dir-user-name {
+  color: var(--accent);
 }
 
 .dir-avatar {

@@ -1,4 +1,8 @@
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcryptjs';
@@ -219,6 +223,168 @@ describe('AuthService', () => {
       await expect(service.profile('uuid-inconnu')).rejects.toThrow(
         UnauthorizedException,
       );
+    });
+  });
+
+  describe('updateProfile', () => {
+    it('met à jour uniquement nom, prenom et telephone (trim + telephone vide → null) sans jamais renvoyer motDePasse', async () => {
+      prisma.utilisateur.findUnique.mockResolvedValue(mockUser);
+      prisma.utilisateur.update.mockImplementation(({ data }) =>
+        Promise.resolve({ ...mockUser, ...data }),
+      );
+
+      const result = await service.updateProfile('uuid-1', {
+        nom: '  Rakoto  ',
+        prenom: '  Naina ',
+        telephone: '   ',
+      });
+
+      const appel = prisma.utilisateur.update.mock.calls[0][0] as {
+        where: { id: string };
+        data: Record<string, unknown>;
+      };
+      expect(appel.where).toEqual({ id: 'uuid-1' });
+      expect(appel.data).toEqual({
+        nom: 'Rakoto',
+        prenom: 'Naina',
+        telephone: null,
+      });
+      expect(result).not.toHaveProperty('motDePasse');
+      expect(result.nom).toBe('Rakoto');
+      expect(result.telephone).toBeNull();
+    });
+
+    it('ne met à jour que les champs fournis et ignore role, email, etablissementId, actif et motDePasse même si présents', async () => {
+      prisma.utilisateur.findUnique.mockResolvedValue(mockUser);
+      prisma.utilisateur.update.mockImplementation(({ data }) =>
+        Promise.resolve({ ...mockUser, ...data }),
+      );
+
+      await service.updateProfile('uuid-1', {
+        telephone: ' +261340000000 ',
+        role: 'DIRECTEUR',
+        email: 'pirate@example.com',
+        etablissementId: 'autre-etab',
+        actif: false,
+        motDePasse: 'injecte',
+      } as never);
+
+      const appel = prisma.utilisateur.update.mock.calls[0][0] as {
+        data: Record<string, unknown>;
+      };
+      expect(appel.data).toEqual({ telephone: '+261340000000' });
+      expect(appel.data).not.toHaveProperty('role');
+      expect(appel.data).not.toHaveProperty('email');
+      expect(appel.data).not.toHaveProperty('etablissementId');
+      expect(appel.data).not.toHaveProperty('actif');
+      expect(appel.data).not.toHaveProperty('motDePasse');
+    });
+
+    it('rejette un nom ou prénom composé uniquement d’espaces (400) sans mise à jour', async () => {
+      prisma.utilisateur.findUnique.mockResolvedValue(mockUser);
+      await expect(
+        service.updateProfile('uuid-1', { nom: '   ' }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.updateProfile('uuid-1', { prenom: ' \t ' }),
+      ).rejects.toThrow('Le prénom ne doit pas être vide');
+      expect(prisma.utilisateur.update).not.toHaveBeenCalled();
+    });
+
+    it('lève UnauthorizedException si le compte est introuvable sans appeler update', async () => {
+      prisma.utilisateur.findUnique.mockResolvedValue(null);
+      await expect(
+        service.updateProfile('uuid-inconnu', { nom: 'X' }),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(prisma.utilisateur.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('changePassword', () => {
+    it('vérifie motDePasseActuel par bcrypt.compare, hache le nouveau et met à jour sans renvoyer de hash', async () => {
+      const hashActuel = bcrypt.hashSync('AncienMdp123!', 10);
+      prisma.utilisateur.findUnique.mockResolvedValue({
+        ...mockUser,
+        motDePasse: hashActuel,
+      });
+      prisma.utilisateur.update.mockResolvedValue(mockUser);
+
+      const result = await service.changePassword('uuid-1', {
+        motDePasseActuel: 'AncienMdp123!',
+        nouveauMotDePasse: 'NouveauMdp456!',
+      });
+
+      expect(result).toEqual({
+        message: 'Mot de passe modifié avec succès',
+      });
+      expect(result).not.toHaveProperty('motDePasse');
+      expect(result).not.toHaveProperty('accessToken');
+
+      const appel = prisma.utilisateur.update.mock.calls[0][0] as {
+        where: { id: string };
+        data: { motDePasse: string };
+      };
+      expect(appel.where).toEqual({ id: 'uuid-1' });
+      expect(Object.keys(appel.data)).toEqual(['motDePasse']);
+      expect(appel.data.motDePasse).not.toBe('NouveauMdp456!');
+      expect(bcrypt.compareSync('NouveauMdp456!', appel.data.motDePasse)).toBe(
+        true,
+      );
+    });
+
+    it('rejette un motDePasseActuel incorrect avec BadRequestException (400, pas 401) sans toucher en base', async () => {
+      const hashActuel = bcrypt.hashSync('AncienMdp123!', 10);
+      prisma.utilisateur.findUnique.mockResolvedValue({
+        ...mockUser,
+        motDePasse: hashActuel,
+      });
+
+      await expect(
+        service.changePassword('uuid-1', {
+          motDePasseActuel: 'MauvaisMotDePasse',
+          nouveauMotDePasse: 'NouveauMdp456!',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.changePassword('uuid-1', {
+          motDePasseActuel: 'MauvaisMotDePasse',
+          nouveauMotDePasse: 'NouveauMdp456!',
+        }),
+      ).rejects.toThrow('Le mot de passe actuel est incorrect');
+
+      expect(prisma.utilisateur.update).not.toHaveBeenCalled();
+    });
+
+    it('rejette un nouveau mot de passe identique à l’actuel (400)', async () => {
+      const hashActuel = bcrypt.hashSync('AncienMdp123!', 10);
+      prisma.utilisateur.findUnique.mockResolvedValue({
+        ...mockUser,
+        motDePasse: hashActuel,
+      });
+
+      await expect(
+        service.changePassword('uuid-1', {
+          motDePasseActuel: 'AncienMdp123!',
+          nouveauMotDePasse: 'AncienMdp123!',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.changePassword('uuid-1', {
+          motDePasseActuel: 'AncienMdp123!',
+          nouveauMotDePasse: 'AncienMdp123!',
+        }),
+      ).rejects.toThrow(/différent du mot de passe actuel/);
+      expect(prisma.utilisateur.update).not.toHaveBeenCalled();
+    });
+
+    it('lève UnauthorizedException si le compte est introuvable', async () => {
+      prisma.utilisateur.findUnique.mockResolvedValue(null);
+      await expect(
+        service.changePassword('uuid-inconnu', {
+          motDePasseActuel: 'AncienMdp123!',
+          nouveauMotDePasse: 'NouveauMdp456!',
+        }),
+      ).rejects.toThrow(UnauthorizedException);
     });
   });
 });

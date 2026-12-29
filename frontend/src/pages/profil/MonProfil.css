@@ -1,0 +1,238 @@
+.profil-page {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 104px 28px 56px;
+  width: 100%;
+}
+
+.profil-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.profil-back-link {
+  color: var(--primary);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.profil-back-link:hover {
+  text-decoration: underline;
+}
+
+.profil-etab-pill {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  background: var(--primary-light);
+  color: var(--primary-hover);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--primary-border);
+}
+
+.profil-header {
+  margin-bottom: 24px;
+}
+
+.profil-eyebrow {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.profil-header h1 {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--neutral-900);
+}
+
+.profil-subtitle {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--neutral-600);
+}
+
+.profil-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.profil-card {
+  background: #fff;
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-lg);
+  padding: 24px 26px;
+  box-shadow: var(--shadow-sm);
+}
+
+.profil-card-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.profil-avatar {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--primary) 0%, #3b82f6 100%);
+  color: #fff;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.5px;
+}
+
+.profil-card h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--neutral-900);
+}
+
+.profil-card-desc {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--neutral-600);
+}
+
+.profil-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profil-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.profil-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--neutral-700);
+}
+
+.profil-field input {
+  padding: 10px 12px;
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--neutral-900);
+  background: #fff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.profil-field input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.profil-field input:disabled {
+  background: var(--neutral-100);
+  color: var(--neutral-600);
+  cursor: not-allowed;
+}
+
+.profil-note {
+  margin: -4px 0 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--neutral-500);
+}
+
+.profil-alert {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 14px;
+  border: 1px solid transparent;
+}
+
+.profil-alert.error {
+  background: var(--error-light);
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.profil-alert.success {
+  background: var(--success-light);
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.profil-actions-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.profil-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 18px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.profil-btn.primary {
+  background: var(--primary);
+  color: #fff;
+}
+
+.profil-btn.primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.profil-btn.ghost {
+  background: #fff;
+  color: var(--primary);
+  border-color: var(--primary-border);
+  padding: 7px 12px;
+  font-size: 12.5px;
+}
+
+.profil-btn.ghost:hover {
+  background: var(--primary-light);
+}
+
+.profil-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .profil-page {
+    padding: 96px 16px 40px;
+  }
+
+  .profil-card {
+    padding: 20px 18px;
+  }
+}

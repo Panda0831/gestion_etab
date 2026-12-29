@@ -245,6 +245,18 @@ Le scoping métier repose sur `@CurrentUser().etablissementId` : chaque utilisat
   | `DELETE /utilisateur/:id` | `DIRECTEUR` | Scopé à l'établissement, interdiction de s'auto-supprimer (`400`), réponse **sans `motDePasse`** (l'ancienne route renvoyait le hash). |
 - **Inscription publique préservée** : la page `/inscription` (`Inscription.tsx`) crée désormais le compte élève via `POST /auth/register` (public, comme celui du parent) au lieu de l'ancien `POST /utilisateur` public qui permettait de forger n'importe quel rôle. La création de dossier élève/parent reste ensuite faite via `/eleve` et `/parent`.
 
+### Écran « Mon profil » (`/mon-profil`)
+
+- **Accès** : page frontend `/mon-profil` accessible à tout utilisateur authentifié (tous rôles). Liens présents dans la `NavBar` (badge utilisateur desktop et menu mobile) et dans le pied de la barre latérale du `DIRECTEUR` (qui n'affiche pas la `NavBar`).
+- **`PATCH /auth/profile`** (authentifié, réservé au compte du JWT) :
+  - Accepte uniquement `nom` (max 100), `prenom` (max 100) et `telephone` (max 30, `""` pour effacer le numéro stocké en `null`). Les espaces superflus sont retirés ; un `nom` ou `prenom` vide ou composé d'espaces renvoie `400`.
+  - `UpdateProfilDto` (whitelist globale) et le service ignorent `role`, `email`, `etablissementId`, `motDePasse` et `actif` même s'ils sont envoyés.
+  - Renvoie l'utilisateur mis à jour **sans `motDePasse`**.
+- **`PATCH /auth/password`** (authentifié) :
+  - Corps `{ motDePasseActuel, nouveauMotDePasse }` (`nouveauMotDePasse` ≥ 6 caractères). Vérifie `motDePasseActuel` via `bcrypt.compare` : s'il est erroné, renvoie **`400`** `Le mot de passe actuel est incorrect` (pas `401`, pour ne pas déconnecter la session en cours). Refuse aussi un nouveau mot de passe identique à l'actuel (`400`).
+  - Enregistre le nouveau hash (`bcrypt`, 10 rounds) et renvoie `{ message: "Mot de passe modifié avec succès" }`. Le JWT déjà émis reste valide jusqu'à expiration ; l'ancien mot de passe ne permet plus de se connecter.
+  - Les champs `motDePasseActuel` et `nouveauMotDePasse` sont masqués (`[REDACTED]`) dans le journal d'audit.
+
 ## Gestion des erreurs
 
 Toutes les erreurs HTTP de l'API (routes REST) passent par un filtre global enregistré via `APP_FILTER` (`GlobalHttpExceptionFilter` dans `backend/src/common/filters/http-exception.filter.ts`). Elles respectent le schéma OpenAPI `ApiErrorResponseDto` avec **exactement 5 champs** :
@@ -345,7 +357,7 @@ Documentation interactive complète : **`/api`** (Swagger UI). Pour tester une r
 
 | Domaine | Préfixes / exemples d'endpoints |
 | --- | --- |
-| Authentification | `POST /auth/login`, `POST /auth/register`, `POST /auth/token` (publics), `GET /auth/profile` |
+| Authentification | `POST /auth/login`, `POST /auth/register`, `POST /auth/token` (publics), `GET /auth/profile`, `PATCH /auth/profile`, `PATCH /auth/password` |
 | Utilisateurs & profils | `/utilisateur` (protégé, scopé établissement, dont `PATCH /utilisateur/:id/statut`), `/eleve` (dont inscription, absences, notes), `/parent`, `/pointage` (présences) |
 | Structure scolaire | `/etablissement`, `/niveau`, `/classe`, `/matiere`, `/professeur-matiere`, `/emploi-du-temps` |
 | Pédagogie & évaluations | `/cours`, `/cours-media` (upload MinIO), `/evaluation`, `/note`, `/parametre-notation`, `/bulletin`, `/bulletin-detail` |

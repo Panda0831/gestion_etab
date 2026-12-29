@@ -1,7 +1,8 @@
 import 'dotenv/config';
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
   ApiOkResponse,
@@ -15,6 +16,8 @@ import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { UpdateProfilDto } from './dto/update-profil.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { ApiErrorResponseDto } from '../../common/swagger/api-error-response.dto';
 import { buildAuthThrottleOptions } from '../../common/security/security-config';
 import {
@@ -120,5 +123,78 @@ export class AuthController {
   })
   profile(@CurrentUser('sub') userId: string) {
     return this.authService.profile(userId);
+  }
+
+  @Patch('profile')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Modifier son propre profil (nom, prénom, téléphone)',
+    description:
+      'Accessible à tout utilisateur authentifié. Seuls `nom`, `prenom` et `telephone` peuvent être modifiés : `role`, `email`, `etablissementId`, `motDePasse` et `actif` sont ignorés. La réponse ne contient jamais `motDePasse`.',
+  })
+  @ApiOkResponse({
+    description: 'Profil mis à jour (sans mot de passe)',
+    type: UtilisateurReponseDto,
+  })
+  @ApiBadRequestResponse({
+    type: ApiErrorResponseDto,
+    description: 'Données de profil invalides (champs vides ou trop longs)',
+  })
+  @ApiUnauthorizedResponse({
+    type: ApiErrorResponseDto,
+    description: 'Jeton JWT manquant, invalide ou expiré',
+  })
+  updateProfile(
+    @CurrentUser('sub') userId: string,
+    @Body() updateProfilDto: UpdateProfilDto,
+  ) {
+    return this.authService.updateProfile(userId, updateProfilDto);
+  }
+
+  @Patch('password')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Changer son propre mot de passe',
+    description:
+      'Vérifie `motDePasseActuel` avec bcrypt avant d’enregistrer le nouveau mot de passe haché. Un mot de passe actuel erroné renvoie `400` (la session JWT en cours reste valide). Renvoie un message de confirmation sans jeton ni hash.',
+  })
+  @ApiOkResponse({
+    description: 'Mot de passe modifié avec succès',
+    schema: {
+      type: 'object',
+      properties: {
+        message: {
+          type: 'string',
+          example: 'Mot de passe modifié avec succès',
+        },
+      },
+      required: ['message'],
+    },
+  })
+  @ApiBadRequestResponse({
+    type: ApiErrorResponseDto,
+    description:
+      'Mot de passe actuel incorrect, nouveau mot de passe identique à l’actuel ou trop court (< 6 caractères)',
+    content: {
+      'application/json': {
+        example: {
+          statusCode: 400,
+          message: 'Le mot de passe actuel est incorrect',
+          error: 'Bad Request',
+          timestamp: '2026-12-28T10:30:00.000Z',
+          path: '/auth/password',
+        },
+      },
+    },
+  })
+  @ApiUnauthorizedResponse({
+    type: ApiErrorResponseDto,
+    description: 'Jeton JWT manquant, invalide ou expiré',
+  })
+  changePassword(
+    @CurrentUser('sub') userId: string,
+    @Body() changePasswordDto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(userId, changePasswordDto);
   }
 }

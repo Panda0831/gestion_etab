@@ -245,12 +245,12 @@ function Navbar({ user, onLogout }: NavbarProps) {
           <div className="scroll-nav-right">
             {user ? (
               <>
-                {/* User pill */}
-                <motion.div
-                  className="scroll-nav-user"
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  whileHover={{ scale: 1.03 }}
+                {/* User pill (lien vers Mon profil) */}
+                <Link
+                  to="/mon-profil"
+                  className={`scroll-nav-user ${isActive("/mon-profil") ? "active" : ""}`}
+                  title="Mon profil"
+                  aria-label="Mon profil"
                 >
                   <div className="scroll-nav-avatar">
                     {user.prenom?.[0]}{user.nom?.[0]}
@@ -259,7 +259,7 @@ function Navbar({ user, onLogout }: NavbarProps) {
                     <span className="scroll-nav-user-name">{user.prenom} {user.nom}</span>
                     <span className="scroll-nav-user-role">{user.role}</span>
                   </div>
-                </motion.div>
+                </Link>
 
                 {/* Logout */}
                 <motion.button
@@ -359,6 +359,16 @@ function Navbar({ user, onLogout }: NavbarProps) {
                   );
                 })}
               </div>
+
+              <Link
+                to="/mon-profil"
+                onClick={() => setMobileOpen(false)}
+                className={`scroll-nav-mobile-link ${isActive("/mon-profil") ? "active" : ""}`}
+                aria-current={isActive("/mon-profil") ? "page" : undefined}
+              >
+                <SettingsIcon active={isActive("/mon-profil")} />
+                <span>Mon profil</span>
+              </Link>
 
               <motion.button
                 className="scroll-nav-mobile-logout"

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { User } from "../../types/auth";
 import { Etablissement, Niveau, Classe, Matiere } from "../../types/structure";
@@ -739,7 +740,11 @@ export default function DirectorDashboard({
           </nav>
 
           <div className="dir-sidebar-footer">
-            <div className="dir-user-profile">
+            <Link
+              to="/mon-profil"
+              className="dir-user-profile"
+              title="Mon profil"
+            >
               <div className="dir-avatar">
                 {user?.prenom?.[0]}
                 {user?.nom?.[0]}
@@ -750,7 +755,7 @@ export default function DirectorDashboard({
                 </span>
                 <span className="dir-user-role">Directeur</span>
               </div>
-            </div>
+            </Link>
             <button
               className="dir-logout-btn"
               onClick={onLogout}
