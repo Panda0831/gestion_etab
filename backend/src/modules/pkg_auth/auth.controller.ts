@@ -1,5 +1,13 @@
 import 'dotenv/config';
-import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
   ApiBadRequestResponse,
@@ -18,6 +26,13 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { UpdateProfilDto } from './dto/update-profil.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { MotDePasseOublieDto } from './dto/mot-de-passe-oublie.dto';
+import { ReinitialiserMotDePasseDto } from './dto/reinitialiser-mot-de-passe.dto';
+import {
+  MESSAGE_GENERIQUE_MOT_DE_PASSE_OUBLIE,
+  MESSAGE_LIEN_RESET_INVALIDE,
+  MESSAGE_RESET_REUSSI,
+} from './auth.service';
 import { ApiErrorResponseDto } from '../../common/swagger/api-error-response.dto';
 import { buildAuthThrottleOptions } from '../../common/security/security-config';
 import {
@@ -196,5 +211,90 @@ export class AuthController {
     @Body() changePasswordDto: ChangePasswordDto,
   ) {
     return this.authService.changePassword(userId, changePasswordDto);
+  }
+
+  @Throttle(buildAuthThrottleOptions())
+  @Public()
+  @Post('mot-de-passe-oublie')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Demander un lien de réinitialisation de mot de passe (public)',
+    description:
+      'Renvoie toujours le même message générique (anti-énumération de comptes), que l’adresse existe ou non et que le compte soit actif ou désactivé. Le lien envoie vers `APP_URL/reinitialisation-mot-de-passe?token=...` et contient un JWT de 30 minutes à usage unique (empreinte du hash du mot de passe actuel). L’email n’est envoyé que si `SMTP_HOST` et `SMTP_FROM` sont configurés. Hors production uniquement, le lien est également renvoyé dans `lienReinitialisation` si SMTP n’est pas configuré.',
+  })
+  @ApiOkResponse({
+    description: 'Message générique anti-énumération',
+    schema: {
+      type: 'object',
+      properties: {
+        message: {
+          type: 'string',
+          example: MESSAGE_GENERIQUE_MOT_DE_PASSE_OUBLIE,
+        },
+        lienReinitialisation: {
+          type: 'string',
+          description:
+            'Présent uniquement hors production quand SMTP n’est pas configuré et que le compte est actif',
+          example:
+            'http://localhost:5173/reinitialisation-mot-de-passe?token=eyJhbGciOi...',
+        },
+      },
+      required: ['message'],
+    },
+  })
+  @ApiBadRequestResponse({
+    type: ApiErrorResponseDto,
+    description: 'Email invalide ou etablissementId non UUID (contrat 5 clés)',
+  })
+  @ApiTooManyRequestsResponse({
+    type: ApiErrorResponseDto,
+    description: 'Trop de demandes de réinitialisation depuis cette adresse IP',
+  })
+  demanderReinitialisation(@Body() dto: MotDePasseOublieDto) {
+    return this.authService.demanderReinitialisationMotDePasse(dto);
+  }
+
+  @Throttle(buildAuthThrottleOptions())
+  @Public()
+  @Post('reinitialiser-mot-de-passe')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Réinitialiser son mot de passe avec un jeton reçu (public)',
+    description:
+      'Vérifie le JWT de réinitialisation (`purpose: "reset-password"`, durée 30 min) et son usage unique via l’empreinte du hash du mot de passe actuel. Après réinitialisation, tous les jetons de réinitialisation précédents sont invalidés. La réponse ne contient ni jeton de session ni hash.',
+  })
+  @ApiOkResponse({
+    description: 'Mot de passe réinitialisé avec succès',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', example: MESSAGE_RESET_REUSSI },
+      },
+      required: ['message'],
+    },
+  })
+  @ApiBadRequestResponse({
+    type: ApiErrorResponseDto,
+    description:
+      'Jeton invalide, expiré, déjà utilisé ou non destiné à la réinitialisation, ou nouveau mot de passe < 6 caractères',
+    content: {
+      'application/json': {
+        example: {
+          statusCode: 400,
+          message: MESSAGE_LIEN_RESET_INVALIDE,
+          error: 'Bad Request',
+          timestamp: '2026-12-28T10:30:00.000Z',
+          path: '/auth/reinitialiser-mot-de-passe',
+        },
+      },
+    },
+  })
+  @ApiTooManyRequestsResponse({
+    type: ApiErrorResponseDto,
+    description:
+      'Trop de tentatives de réinitialisation depuis cette adresse IP',
+  })
+  reinitialiserMotDePasse(@Body() dto: ReinitialiserMotDePasseDto) {
+    return this.authService.reinitialiserMotDePasse(dto);
   }
 }

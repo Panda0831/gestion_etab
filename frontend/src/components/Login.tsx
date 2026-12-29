@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { FadeIn } from "./ui/Motion";
 import AnimatedInput from "./ui/AnimatedInput";
@@ -257,9 +257,9 @@ function Login({ onLoginSuccess, onLogout, currentUser }: LoginProps) {
                       <input type="checkbox" />
                       Se souvenir de moi
                     </label>
-                    <a href="#forgot" className="forgot-password-link">
+                    <Link to="/mot-de-passe-oublie" className="forgot-password-link">
                       Mot de passe oublié ?
-                    </a>
+                    </Link>
                   </div>
                 </FadeIn>
 

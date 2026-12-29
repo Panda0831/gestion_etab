@@ -33,7 +33,13 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
-      const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
+      const payload = await this.jwtService.verifyAsync<
+        JwtPayload & { purpose?: string }
+      >(token);
+      // Un jeton à usage spécial (ex. `purpose: 'reset-password'`) n'est jamais un jeton de session.
+      if (payload.purpose) {
+        throw new UnauthorizedException('Token invalide ou expiré');
+      }
       (request as Request & { user?: JwtPayload }).user = payload;
     } catch {
       throw new UnauthorizedException('Token invalide ou expiré');

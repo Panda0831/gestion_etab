@@ -70,12 +70,12 @@ Système complet de gestion d'établissement scolaire : administration, structur
 | `MINIO_USE_SSL` | Active HTTPS vers MinIO | `false` |
 | `MINIO_PUBLIC_URL` | URL publique des fichiers pour le navigateur | `http://localhost:9000/cours` |
 | `APP_URL` | URL publique du frontend (liens dans les emails) | `http://localhost:5173` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Envoi d'emails (optionnel : sans `SMTP_HOST`, seules les notifications temps réel partent) | non défini |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Envoi d'emails de notification et de réinitialisation de mot de passe (optionnel : sans `SMTP_HOST` ou `SMTP_FROM`, aucun email ne part) | non défini |
 | `VITE_API_URL` | URL de l'API côté frontend (build Vite) | `http://localhost:3000` (`""` en prod derrière le reverse proxy) |
 | `CORS_ORIGIN` | Origines cross-origin autorisées (séparées par des virgules) | vide (dev : ports Vite `5173`/`4173` ; prod : `APP_URL`) |
 | `TRUST_PROXY` | Confiance Express envers les proxys (`req.ip` derrière Nginx) | `1` en prod, `false` sinon (auto) |
 | `THROTTLE_TTL_MS` / `THROTTLE_LIMIT` | Fenêtre et limite de requêtes par IP et par route | `60000` ms / `100` |
-| `AUTH_THROTTLE_TTL_MS` / `AUTH_THROTTLE_LIMIT` | Fenêtre et limite renforcée sur `/auth/login`, `/auth/register`, `/auth/token` | `60000` ms / `20` |
+| `AUTH_THROTTLE_TTL_MS` / `AUTH_THROTTLE_LIMIT` | Fenêtre et limite renforcée sur `/auth/login`, `/auth/register`, `/auth/token`, `/auth/mot-de-passe-oublie`, `/auth/reinitialiser-mot-de-passe` | `60000` ms / `20` |
 | `HTTP_PORT` | Port public exposé par le reverse proxy Nginx (prod) | `80` |
 
 ## Démarrage en développement
@@ -202,7 +202,7 @@ L'API applique trois protections complémentaires (configurées dans `backend/sr
    - Les mêmes règles CORS s'appliquent au gateway **Socket.io** `/messagerie`.
 3. **Limitation de débit (`helmet` + `@nestjs/throttler`)** : le `ThrottlerGuard` global est exécuté **avant** `JwtAuthGuard` et `RolesGuard`. Les compteurs sont en mémoire, isolés **par IP et par route**. Les connexions WebSocket (`@SubscribeMessage`) sont ignorées par le throttler HTTP.
    - Limite générale : `THROTTLE_LIMIT` requêtes (100 par défaut) par `THROTTLE_TTL_MS` (60 000 ms).
-   - Limite renforcée anti force-brute via `@Throttle` sur `POST /auth/login`, `POST /auth/register` et `POST /auth/token` : `AUTH_THROTTLE_LIMIT` requêtes (20 par défaut) par `AUTH_THROTTLE_TTL_MS` (60 000 ms).
+   - Limite renforcée anti force-brute via `@Throttle` sur `POST /auth/login`, `POST /auth/register`, `POST /auth/token`, `POST /auth/mot-de-passe-oublie` et `POST /auth/reinitialiser-mot-de-passe` : `AUTH_THROTTLE_LIMIT` requêtes (20 par défaut) par `AUTH_THROTTLE_TTL_MS` (60 000 ms).
    - Au dépassement : **HTTP 429** avec le message français `Trop de requêtes effectuées, veuillez patienter avant de réessayer.` et l'en-tête `Retry-After`.
    - En production derrière le reverse proxy Nginx, `TRUST_PROXY=1` permet à Express de lire l'IP réelle du client depuis `X-Forwarded-For` afin de limiter chaque client individuellement (et non l'IP du proxy).
 
@@ -212,7 +212,7 @@ L'API applique trois protections complémentaires (configurées dans `backend/sr
 
 Authentification par jeton **JWT Bearer** (`Authorization: Bearer <token>`). Trois gardes globales (`APP_GUARD`) protègent l'API, dans cet ordre :
 1. `ThrottlerGuard` limite le débit des requêtes par IP (voir [Sécurité HTTP](#sécurité-http)).
-2. `JwtAuthGuard` vérifie le jeton sauf sur les routes marquées `@Public()` (`POST /auth/login`, `POST /auth/register`, `POST /auth/token`, `GET /etablissement`, `GET /classe`, etc.).
+2. `JwtAuthGuard` vérifie le jeton sauf sur les routes marquées `@Public()` (`POST /auth/login`, `POST /auth/register`, `POST /auth/token`, `POST /auth/mot-de-passe-oublie`, `POST /auth/reinitialiser-mot-de-passe`, `GET /etablissement`, `GET /classe`, etc.). Un jeton portant un champ `purpose` (comme un jeton de réinitialisation) est systématiquement refusé (`401`).
 3. `RolesGuard` applique les restrictions `@Roles(...)` par rôle (`RoleUtilisateur`).
 
 | Rôle (`role` dans le JWT) | Profil et périmètre principal |
@@ -256,6 +256,20 @@ Le scoping métier repose sur `@CurrentUser().etablissementId` : chaque utilisat
   - Corps `{ motDePasseActuel, nouveauMotDePasse }` (`nouveauMotDePasse` ≥ 6 caractères). Vérifie `motDePasseActuel` via `bcrypt.compare` : s'il est erroné, renvoie **`400`** `Le mot de passe actuel est incorrect` (pas `401`, pour ne pas déconnecter la session en cours). Refuse aussi un nouveau mot de passe identique à l'actuel (`400`).
   - Enregistre le nouveau hash (`bcrypt`, 10 rounds) et renvoie `{ message: "Mot de passe modifié avec succès" }`. Le JWT déjà émis reste valide jusqu'à expiration ; l'ancien mot de passe ne permet plus de se connecter.
   - Les champs `motDePasseActuel` et `nouveauMotDePasse` sont masqués (`[REDACTED]`) dans le journal d'audit.
+
+### Mot de passe oublié et réinitialisation par email
+
+- **Pages publiques frontend** : `/mot-de-passe-oublie` (demande) et `/reinitialisation-mot-de-passe?token=...` (réinitialisation), liées depuis le lien **« Mot de passe oublié ? »** de `Login.tsx`.
+- **`POST /auth/mot-de-passe-oublie`** (public, `@Throttle` anti force-brute) :
+  - Corps `{ email, etablissementId? }` (`etablissementId` UUID utile si le même email existe dans plusieurs établissements).
+  - **Anti-énumération** : renvoie toujours `200` avec `{ message: "Si un compte actif correspond à cette adresse, les instructions de réinitialisation ont été envoyées." }`, que le compte existe, soit inconnu ou désactivé. Aucun jeton n'est émis pour un compte inexistant ou désactivé.
+  - **Lien** : `${APP_URL}/reinitialisation-mot-de-passe?token=...` contenant un JWT de **30 minutes** (`purpose: 'reset-password'`, `jti` unique, empreinte SHA-256 `fp` tronquée du hash bcrypt du mot de passe actuel). Ce jeton n'est **jamais** accepté comme jeton de session Bearer par `JwtAuthGuard` (`401`).
+  - **Envoi email / repli développement** : si `SMTP_HOST` et `SMTP_FROM` sont définis, l'email est envoyé via Nodemailer (une erreur SMTP est journalisée en `warn` sans faire échouer la requête ni divulguer l'existence du compte). Sans SMTP configuré, aucun email ne part ; **uniquement hors production (`NODE_ENV !== 'production'`)**, la réponse inclut en plus `lienReinitialisation` (affiché dans un encadré « Mode développement » sur la page) pour permettre de tester le parcours sans serveur mail. En production sans SMTP, le lien n'est jamais renvoyé au client.
+- **`POST /auth/reinitialiser-mot-de-passe`** (public, `@Throttle` anti force-brute) :
+  - Corps `{ token, nouveauMotDePasse }` (`nouveauMotDePasse` ≥ 6 caractères). Renvoie `200` `{ message: "Mot de passe réinitialisé avec succès. Vous pouvez maintenant vous connecter." }` **sans jeton de session ni hash**.
+  - **Jeton invalide, expiré, mal signé, de session classique (sans `purpose`), compte désactivé/supprimé** : `400` `Ce lien de réinitialisation est invalide ou a expiré` (pas `401`, donc la session courante du navigateur n'est pas déconnectée et le contrat d'erreur à 5 clés est respecté).
+  - **Usage unique sans migration** : l'empreinte `fp` est comparée (`timingSafeEqual`) au hash du mot de passe actuel. Après la réinitialisation (ou tout changement de mot de passe ultérieur), `fp` ne correspond plus → **tous les liens précédemment émis** renvoient `400` `Ce lien de réinitialisation a déjà été utilisé ou n’est plus valide`.
+  - `token` et `nouveauMotDePasse` sont masqués (`[REDACTED]`) dans `AuditLog`.
 
 ## Gestion des erreurs
 
@@ -357,7 +371,7 @@ Documentation interactive complète : **`/api`** (Swagger UI). Pour tester une r
 
 | Domaine | Préfixes / exemples d'endpoints |
 | --- | --- |
-| Authentification | `POST /auth/login`, `POST /auth/register`, `POST /auth/token` (publics), `GET /auth/profile`, `PATCH /auth/profile`, `PATCH /auth/password` |
+| Authentification | `POST /auth/login`, `POST /auth/register`, `POST /auth/token`, `POST /auth/mot-de-passe-oublie`, `POST /auth/reinitialiser-mot-de-passe` (publics), `GET /auth/profile`, `PATCH /auth/profile`, `PATCH /auth/password` |
 | Utilisateurs & profils | `/utilisateur` (protégé, scopé établissement, dont `PATCH /utilisateur/:id/statut`), `/eleve` (dont inscription, absences, notes), `/parent`, `/pointage` (présences) |
 | Structure scolaire | `/etablissement`, `/niveau`, `/classe`, `/matiere`, `/professeur-matiere`, `/emploi-du-temps` |
 | Pédagogie & évaluations | `/cours`, `/cours-media` (upload MinIO), `/evaluation`, `/note`, `/parametre-notation`, `/bulletin`, `/bulletin-detail` |
@@ -431,7 +445,7 @@ En développement, CORS n'autorise que les origines Vite locales (`localhost` / 
 Vérifiez que le corps envoyé est un JSON valide avec `Content-Type: application/json` (sans virgule finale ni guillemets simples). Un corps JSON de plus de 100 ko (limite par défaut de `express.json()`) renvoie `413 Payload Too Large` : pour les fichiers, utilisez l'envoi `multipart/form-data` prévu par l'endpoint concerné.
 
 **Uploads ou liens de fichiers MinIO inaccessibles depuis le navigateur**
-Le backend joint MinIO via `MINIO_ENDPOINT:9000` (nom interne Docker), mais le navigateur a besoin d'une URL publique : réglez `MINIO_PUBLIC_URL=http://localhost:9000/<bucket>` (et publiez le port `9000`). Sans `SMTP_HOST`, l'envoi d'emails est volontairement inactif (aucune erreur bloquante).
+Le backend joint MinIO via `MINIO_ENDPOINT:9000` (nom interne Docker), mais le navigateur a besoin d'une URL publique : réglez `MINIO_PUBLIC_URL=http://localhost:9000/<bucket>` (et publiez le port `9000`). Sans `SMTP_HOST` ou `SMTP_FROM`, l'envoi d'emails est volontairement inactif (aucune erreur bloquante) ; hors production, le lien de réinitialisation de mot de passe est alors renvoyé directement dans la réponse de `POST /auth/mot-de-passe-oublie` et affiché sur la page `/mot-de-passe-oublie`.
 
 **Rechargement à chaud du backend lent ou inactif sous Docker**
 `docker-compose.yml` configure `CHOKIDAR_USEPOLLING=true` et `WATCHPACK_POLLING=true` et utilise l'étape `builder` du Dockerfile. Après modification de `package.json` ou du lockfile, reconstruisez : `docker compose up -d --build backend`.

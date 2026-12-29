@@ -5,6 +5,8 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { UpdateProfilDto } from './dto/update-profil.dto';
+import { MotDePasseOublieDto } from './dto/mot-de-passe-oublie.dto';
+import { ReinitialiserMotDePasseDto } from './dto/reinitialiser-mot-de-passe.dto';
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -15,6 +17,8 @@ describe('AuthController', () => {
     profile: jest.Mock;
     updateProfile: jest.Mock;
     changePassword: jest.Mock;
+    demanderReinitialisationMotDePasse: jest.Mock;
+    reinitialiserMotDePasse: jest.Mock;
   };
 
   beforeEach(() => {
@@ -27,6 +31,12 @@ describe('AuthController', () => {
       changePassword: jest
         .fn()
         .mockResolvedValue({ message: 'Mot de passe modifié avec succès' }),
+      demanderReinitialisationMotDePasse: jest
+        .fn()
+        .mockResolvedValue({ message: 'Message générique' }),
+      reinitialiserMotDePasse: jest
+        .fn()
+        .mockResolvedValue({ message: 'Mot de passe réinitialisé' }),
     };
     controller = new AuthController(service as unknown as AuthService);
   });
@@ -87,6 +97,46 @@ describe('AuthController', () => {
       const res = await controller.changePassword('user-jwt-id', dto);
       expect(service.changePassword).toHaveBeenCalledWith('user-jwt-id', dto);
       expect(res).toEqual({ message: 'Mot de passe modifié avec succès' });
+    });
+  });
+
+  describe('mot de passe oublié et réinitialisation (routes publiques throttlées)', () => {
+    it('marque demanderReinitialisation et reinitialiserMotDePasse comme @Public()', () => {
+      const prototype = AuthController.prototype as unknown as Record<
+        string,
+        object
+      >;
+      expect(
+        Reflect.getMetadata(
+          IS_PUBLIC_KEY,
+          prototype['demanderReinitialisation'],
+        ),
+      ).toBe(true);
+      expect(
+        Reflect.getMetadata(
+          IS_PUBLIC_KEY,
+          prototype['reinitialiserMotDePasse'],
+        ),
+      ).toBe(true);
+    });
+
+    it('délègue demanderReinitialisation au service avec le DTO', async () => {
+      const dto: MotDePasseOublieDto = { email: 'jean@ecole.mg' };
+      const res = await controller.demanderReinitialisation(dto);
+      expect(service.demanderReinitialisationMotDePasse).toHaveBeenCalledWith(
+        dto,
+      );
+      expect(res).toEqual({ message: 'Message générique' });
+    });
+
+    it('délègue reinitialiserMotDePasse au service avec le DTO', async () => {
+      const dto: ReinitialiserMotDePasseDto = {
+        token: 'jwt-reset',
+        nouveauMotDePasse: 'Nouveau456!',
+      };
+      const res = await controller.reinitialiserMotDePasse(dto);
+      expect(service.reinitialiserMotDePasse).toHaveBeenCalledWith(dto);
+      expect(res).toEqual({ message: 'Mot de passe réinitialisé' });
     });
   });
 });

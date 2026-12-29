@@ -24,6 +24,8 @@ import MesNotes from "./pages/notes/MesNotes";
 import Annonces from "./pages/communication/Annonces";
 import Messagerie from "./pages/messagerie/Messagerie";
 import MonProfil from "./pages/profil/MonProfil";
+import MotDePasseOublie from "./pages/auth/MotDePasseOublie";
+import ReinitialiserMotDePasse from "./pages/auth/ReinitialiserMotDePasse";
 
 
 const API_URL = "http://localhost:3000";
@@ -69,6 +71,11 @@ function AnimatedRoutes({
         <Route
           path="/inscription"
           element={<Inscription onLoginSuccess={onLoginSuccess} />}
+        />
+        <Route path="/mot-de-passe-oublie" element={<MotDePasseOublie />} />
+        <Route
+          path="/reinitialisation-mot-de-passe"
+          element={<ReinitialiserMotDePasse />}
         />
         <Route path="/eleves" element={<ListeEleves />} />
         <Route

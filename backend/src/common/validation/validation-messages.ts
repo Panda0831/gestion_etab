@@ -15,6 +15,7 @@ const LIBELLES_CHAMPS: Record<string, string> = {
   password: 'Le mot de passe',
   motDePasseActuel: 'Le mot de passe actuel',
   nouveauMotDePasse: 'Le nouveau mot de passe',
+  token: 'Le jeton de réinitialisation',
   nom: 'Le nom',
   prenom: 'Le prénom',
   telephone: 'Le numéro de téléphone',
