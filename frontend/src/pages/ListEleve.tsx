@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { get, patch } from "../services/api";
+import { get, post } from "../services/api";
 import { Eleve } from "../types/auth";
+import AlertBanner from "../components/ui/AlertBanner";
 import { PaginatedResponse } from "../types/type";
 import { Classe } from "../types/structureScolaire";
 
@@ -25,7 +26,13 @@ const row = {
 const statutColors: Record<string, { color: string; bg: string }> = {
   INSCRIT: { color: "#10b981", bg: "#ecfdf5" },
   EN_ATTENTE: { color: "#f59e0b", bg: "#fffbeb" },
-  RADIE: { color: "#ef4444", bg: "#fef2f2" },
+  NON_INSCRIT: { color: "#ef4444", bg: "#fef2f2" },
+};
+
+const statutLabels: Record<string, string> = {
+  INSCRIT: "Inscrit",
+  EN_ATTENTE: "En attente",
+  NON_INSCRIT: "Non inscrit",
 };
 
 const LIMIT = 6;
@@ -44,13 +51,44 @@ function ListeEleves() {
   const [classeFilter, setClasseFilter] = useState("");
   const [statutFilter, setStatutFilter] = useState("");
   const [classes, setClasses] = useState<Classe[]>([]);
+  const [roleCourant, setRoleCourant] = useState<string | null>(null);
+  const [etablissementCourant, setEtablissementCourant] = useState<string | null>(null);
+  const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
+  const [validationEnCours, setValidationEnCours] = useState<string | null>(null);
 
-  // Charger les classes pour le filtre déroulant
+  const peutValider = roleCourant === "DIRECTEUR" || roleCourant === "SECRETAIRE";
+
+  // Charger le profil courant (rôle + établissement) puis les classes de cet établissement
   useEffect(() => {
-    get<Classe[]>("/classe", true)
-      .then(setClasses)
-      .catch(() => {});
+    let actif = true;
+    const init = async () => {
+      let etabId = localStorage.getItem("etablissementId");
+      try {
+        const profil = await get<{ role?: string; etablissementId?: string }>("/auth/profile", true);
+        if (!actif) return;
+        setRoleCourant(profil?.role ?? null);
+        if (profil?.etablissementId) etabId = profil.etablissementId;
+      } catch {
+        // Le profil est facultatif pour l'affichage de la liste (requise avec le JWT).
+      }
+      if (!actif) return;
+      setEtablissementCourant(etabId);
+    };
+    init();
+    return () => {
+      actif = false;
+    };
   }, []);
+
+  useEffect(() => {
+    const url = etablissementCourant
+      ? `/classe?etablissementId=${encodeURIComponent(etablissementCourant)}`
+      : "/classe";
+    get<Classe[]>(url, true)
+      .then((data) => setClasses(Array.isArray(data) ? data : []))
+      .catch(() => {});
+  }, [etablissementCourant]);
 
   // Charger les élèves selon page / recherche / filtres
   useEffect(() => {
@@ -84,32 +122,64 @@ function ListeEleves() {
     fetchEleves();
   }, [page, search, classeFilter, statutFilter]);
 
-  const formatDate = (dateStr: string) =>
-    new Date(dateStr).toLocaleDateString("fr-FR", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
+  const formatDate = (dateStr: string | null | undefined) =>
+    dateStr
+      ? new Date(dateStr).toLocaleDateString("fr-FR", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })
+      : "—";
 
   const handleSearch = () => {
     setPage(1);
     setSearch(searchInput);
   };
 
-  const handleValiderInscription = async (eleveId: string) => {
+  const handleValiderInscription = async (eleve: Eleve) => {
+    setActionError("");
+    setActionSuccess("");
+
+    if (!eleve.classeId) {
+      setActionError(
+        "Aucune classe n'est affectée à ce dossier. Utilisez l'onglet « Inscriptions » du tableau de bord pour sélectionner une classe avant de valider."
+      );
+      return;
+    }
+
+    setValidationEnCours(eleve.id);
     try {
-      await patch<{ statutInscription: string }, Eleve>(
-        `/eleve/${eleveId}`,
-        { statutInscription: "INSCRIT" },
+      const res = await post<{ classeId: string }, Eleve & { message?: string }>(
+        `/eleve/${eleve.id}/valider`,
+        { classeId: eleve.classeId },
         true
       );
       setEleves((prev) =>
         prev.map((e) =>
-          e.id === eleveId ? { ...e, statutInscription: "INSCRIT" } : e
+          e.id === eleve.id
+            ? {
+                ...e,
+                ...res,
+                statutInscription: "INSCRIT",
+                classeId: eleve.classeId,
+                classe: e.classe,
+                motifRefus: null,
+              }
+            : e
         )
       );
+      setTotal((prev) => (statutFilter === "EN_ATTENTE" ? Math.max(0, prev - 1) : prev));
+      setActionSuccess(
+        res?.matricule
+          ? `Inscription validée avec succès. Matricule : ${res.matricule}.`
+          : "Inscription validée avec succès."
+      );
     } catch (err) {
-      console.error("Erreur validation inscription:", err);
+      setActionError(
+        err instanceof Error ? err.message : "Impossible de valider l'inscription."
+      );
+    } finally {
+      setValidationEnCours(null);
     }
   };
 
@@ -192,9 +262,12 @@ function ListeEleves() {
             <option value="">Tous les statuts</option>
             <option value="INSCRIT">Inscrit</option>
             <option value="EN_ATTENTE">En attente</option>
-            <option value="NON_INSCRT">Non inscrit</option>
+            <option value="NON_INSCRIT">Non inscrit</option>
           </select>
         </div>
+
+        {actionError && <AlertBanner type="error" message={actionError} />}
+        {actionSuccess && <AlertBanner type="success" message={actionSuccess} />}
 
         {loading ? (
           <div className="dash-empty">
@@ -255,27 +328,37 @@ function ListeEleves() {
                       <td>{eleve.matricule}</td>
                       <td>{eleve.classe?.nom ?? "—"}</td>
                       <td>{formatDate(eleve.dateNaissance)}</td>
-                      <td>{eleve.lieuNaissance}</td>
-                      <td>{eleve.sexe === "M" ? "Masculin" : "Féminin"}</td>
+                      <td>{eleve.lieuNaissance || "—"}</td>
+                      <td>{eleve.sexe === "M" ? "Masculin" : eleve.sexe === "F" ? "Féminin" : "—"}</td>
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                           <span
                             className="eleve-statut-badge"
                             style={{ color: statut.color, backgroundColor: statut.bg }}
                           >
-                            {eleve.statutInscription}
+                            {statutLabels[eleve.statutInscription] || eleve.statutInscription}
                           </span>
                         </div>
+                        {eleve.statutInscription === "NON_INSCRIT" && eleve.motifRefus && (
+                          <div className="eleve-email" style={{ marginTop: "4px" }}>
+                            Motif : {eleve.motifRefus}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                          {eleve.statutInscription !== "INSCRIT" && (
+                          {peutValider && eleve.statutInscription === "EN_ATTENTE" ? (
                             <button
                               className="btn-valider-inscription"
-                              onClick={() => handleValiderInscription(eleve.id)}
+                              disabled={validationEnCours === eleve.id}
+                              onClick={() => handleValiderInscription(eleve)}
                             >
-                              Valider Inscription
+                              {validationEnCours === eleve.id
+                                ? "Validation…"
+                                : "Valider Inscription"}
                             </button>
+                          ) : (
+                            <span>—</span>
                           )}
                         </div>
                       </td>

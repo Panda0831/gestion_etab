@@ -83,10 +83,15 @@ function Inscription() {
 
   useEffect(() => {
     if (type !== "eleve_parent") return;
+    setClassesLoading(true);
+    setClassesError("");
     const fetchClasses = async () => {
       try {
-        const data = await get<Classe[]>("/classe", false);
-        setClasses(data);
+        const url = etablissementId
+          ? `/classe?etablissementId=${encodeURIComponent(etablissementId)}`
+          : "/classe";
+        const data = await get<Classe[]>(url, false);
+        setClasses(Array.isArray(data) ? data : []);
       } catch (err) {
         setClassesError(err instanceof Error ? err.message : "Impossible de charger les classes.");
       } finally {
@@ -94,7 +99,7 @@ function Inscription() {
       }
     };
     fetchClasses();
-  }, [type]);
+  }, [type, etablissementId]);
 
   // ───────── Soumission Personnel ─────────
   const handleSubmitStaff = async (e: React.FormEvent) => {
@@ -125,7 +130,7 @@ function Inscription() {
         role: roleSelection,
         etablissementId,
       };
-      await post<RegisterPayload, User>("/auth/register", registerPayload, false);
+      await post<RegisterPayload, { utilisateur: User }>("/auth/register", registerPayload, false);
 
       setSuccess("Compte créé avec succès !");
       setTimeout(() => navigate("/"), 2000);
@@ -165,7 +170,11 @@ function Inscription() {
         role: "PARENT",
         etablissementId,
       };
-      const createdUser = await post<RegisterPayload, User>("/auth/register", registerPayload, false);
+      const createdUser = await post<RegisterPayload, { utilisateur: { id: string } }>(
+        "/auth/register",
+        registerPayload,
+        false
+      );
 
       const createdParent = await post<ParentPayload, { id: string }>(
         "/parent",
@@ -200,8 +209,7 @@ function Inscription() {
     setEleveError("");
     setEleveLoading(true);
     try {
-      const matriculeTemp = "3350";
-      const createdEleveUser = await post<any, { utilisateur: { id: string } }>(
+      const createdEleveUser = await post<Record<string, unknown>, { utilisateur: { id: string } }>(
         "/auth/register",
         {
           email: eleveEmail,
@@ -217,17 +225,24 @@ function Inscription() {
 
       const elevePayload: ElevePayload = {
         utilisateurId: createdEleveUser.utilisateur.id,
-        classeId: classe,
-        parentId: parentId,
-        dateNaissance,
-        lieuNaissance,
+        classeId: classe || undefined,
+        parentId: parentId || undefined,
+        dateNaissance: dateNaissance || undefined,
+        lieuNaissance: lieuNaissance || undefined,
         sexe,
-        matricule: matriculeTemp,
       };
-      await post<ElevePayload, any>("/eleve", elevePayload, false);
+      const dossierCree = await post<ElevePayload, { id: string; matricule?: string }>(
+        "/eleve",
+        elevePayload,
+        false
+      );
 
-      setSuccess("Inscription de l'élève et du parent terminée avec succès !");
-      setTimeout(() => navigate("/"), 2000);
+      setSuccess(
+        dossierCree?.matricule
+          ? `Demande d'inscription enregistrée ! Matricule attribué : ${dossierCree.matricule} (conservez-le). En attente de validation par l'établissement.`
+          : "Demande d'inscription enregistrée ! Elle est en attente de validation par l'établissement."
+      );
+      setTimeout(() => navigate("/"), 6000);
     } catch (err) {
       setEleveError(err instanceof Error ? err.message : "Serveur injoignable.");
     } finally {

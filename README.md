@@ -271,6 +271,26 @@ Le scoping métier repose sur `@CurrentUser().etablissementId` : chaque utilisat
   - **Usage unique sans migration** : l'empreinte `fp` est comparée (`timingSafeEqual`) au hash du mot de passe actuel. Après la réinitialisation (ou tout changement de mot de passe ultérieur), `fp` ne correspond plus → **tous les liens précédemment émis** renvoient `400` `Ce lien de réinitialisation a déjà été utilisé ou n’est plus valide`.
   - `token` et `nouveauMotDePasse` sont masqués (`[REDACTED]`) dans `AuditLog`.
 
+### Matricule automatique, admission et refus d'inscription élève
+
+- **Création du dossier (`POST /eleve`, public pour l'inscription en ligne)** :
+  - Le `matricule` n'est **plus figé à `"3350"`** : le serveur ignore toute valeur `matricule` ou `statutInscription` envoyée par le client et attribue automatiquement un matricule au format `MAT-<année>-<séquence sur 5 chiffres>` (ex. `MAT-2026-00001`), unique par couple **(établissement, année civile)**.
+  - **Séquence concurrente sans migration** : l'allocation se fait dans une transaction interactive Prisma (`$transaction`) qui acquiert d'abord un verrou consultatif transactionnel PostgreSQL `pg_advisory_xact_lock(hashtextextended('eleve-matricule:<etablissementId>:<année>', 0))` (exécuté via `$executeRaw`, car la fonction renvoie `void`), puis lit la plus grande séquence numérique existante pour ce préfixe dans cet établissement. Les créations simultanées d'un même établissement sont sérialisées sans doublon ni trou de séquence, tandis que des établissements différents ont des séquences indépendantes.
+  - Le compte `utilisateurId` doit exister, avoir le rôle `ELEVE` (`404` s'il est inconnu, `400` sinon) et ne pas déjà avoir de dossier élève (`409`). Les `classeId` et `parentId` éventuellement fournis doivent appartenir au même établissement que le compte élève (`400` sinon).
+  - Le statut initial est **toujours `EN_ATTENTE`** (impossible de s'auto-inscrire). La page `/inscription` (`Inscription.tsx`) ne transmet plus de `matricule`, filtre les classes sur `/classe?etablissementId=...` et affiche le matricule attribué dans le message de confirmation.
+- **Validation d'admission (`POST /eleve/:id/valider`, rôles `DIRECTEUR` et `SECRETAIRE`)** :
+  - Corps `{ classeId }` (UUID obligatoire, classe du **même établissement** que l'élève et que le JWT, sinon `404`).
+  - Passe le statut à `INSCRIT`, affecte `classeId`, efface `motifRefus` et **conserve le matricule automatique existant** (s'il est vide ou hérité de l'ancien `"3350"`, un nouveau matricule est alloué en transaction verrouillée).
+  - Transition protégée contre les courses (`updateMany` conditionné à `statutInscription = EN_ATTENTE`) : une seconde validation ou une validation concurrente renvoie `400` (`5 clés` d'erreur habituelles). La réponse contient l'élève mis à jour, son `matricule` et un `message` en français.
+- **Refus motivé d'admission (`POST /eleve/:id/refuser`, rôles `DIRECTEUR` et `SECRETAIRE`)** :
+  - Corps `{ motif }` obligatoire (`@IsString @IsNotEmpty @MaxLength(1000)`). Un motif vide ou composé uniquement d'espaces renvoie `400` (« Le motif du refus est obligatoire »), le libellé des erreurs DTO étant en français (« Le motif du refus… »).
+  - L'enum `StatutInscription` ne comportant pas `REFUSE`, le refus enregistre le statut **`NON_INSCRIT`** et le `motifRefus` nettoyé (`trim()`). Seule une demande `EN_ATTENTE` de l'établissement du JWT peut être refusée (`400` si déjà traitée, `404` si hors périmètre).
+- **Périmètre établissement et sécurisation de `/eleve`** :
+  - `GET /eleve` (tout utilisateur authentifié) filtre automatiquement sur `user.etablissementId` (pagination bornée : `limit` entre 1 et 100, `statutInscription` validé contre l'enum sinon `400`), `GET /eleve/:id` et `GET /eleve/user/:userId` renvoient `404` hors de l'établissement du JWT, et `GET /eleve/admissions` impose l'établissement du JWT même si un autre `etablissementId` est passé en requête.
+  - `PATCH /eleve/:id` et `DELETE /eleve/:id` sont réservés à `DIRECTEUR` et `SECRETAIRE` ; `PATCH` ne modifie que `classeId` (du même établissement), `dateNaissance`, `lieuNaissance` et `sexe` — `matricule`, `utilisateurId`, `statutInscription` et `motifRefus` sont ignorés (impossible de contourner validation/refus par `PATCH`).
+  - Toutes les réponses incluant `utilisateur` (et le parent dans `admissions`) utilisent une sélection explicite **sans `motDePasse`**.
+- **Interface** : dans `DirectorDashboard` (onglet « Inscriptions & Admissions »), le refus passe par un champ « Motif du refus » obligatoire (plus de `window.prompt` facultatif) appelant `/refuser`, le matricule est affiché dans les détails et confirmé à la validation. Dans `/eleves` (`ListEleve.tsx`), le bouton « Valider Inscription » n'apparaît que pour `DIRECTEUR`/`SECRETAIRE` sur les dossiers `EN_ATTENTE` et appelle `POST /eleve/:id/valider` (avec un message guidant vers l'onglet Inscriptions si aucune classe n'est affectée), le filtre de statut `NON_INSCRIT` est corrigé et le motif de refus s'affiche.
+
 ## Gestion des erreurs
 
 Toutes les erreurs HTTP de l'API (routes REST) passent par un filtre global enregistré via `APP_FILTER` (`GlobalHttpExceptionFilter` dans `backend/src/common/filters/http-exception.filter.ts`). Elles respectent le schéma OpenAPI `ApiErrorResponseDto` avec **exactement 5 champs** :
@@ -372,7 +392,7 @@ Documentation interactive complète : **`/api`** (Swagger UI). Pour tester une r
 | Domaine | Préfixes / exemples d'endpoints |
 | --- | --- |
 | Authentification | `POST /auth/login`, `POST /auth/register`, `POST /auth/token`, `POST /auth/mot-de-passe-oublie`, `POST /auth/reinitialiser-mot-de-passe` (publics), `GET /auth/profile`, `PATCH /auth/profile`, `PATCH /auth/password` |
-| Utilisateurs & profils | `/utilisateur` (protégé, scopé établissement, dont `PATCH /utilisateur/:id/statut`), `/eleve` (dont inscription, absences, notes), `/parent`, `/pointage` (présences) |
+| Utilisateurs & profils | `/utilisateur` (protégé, scopé établissement, dont `PATCH /utilisateur/:id/statut`), `/eleve` (inscription publique à matricule auto, `POST /eleve/:id/valider`, `POST /eleve/:id/refuser`), `/parent`, `/pointage` (présences) |
 | Structure scolaire | `/etablissement`, `/niveau`, `/classe`, `/matiere`, `/professeur-matiere`, `/emploi-du-temps` |
 | Pédagogie & évaluations | `/cours`, `/cours-media` (upload MinIO), `/evaluation`, `/note`, `/parametre-notation`, `/bulletin`, `/bulletin-detail` |
 | Finance & paiements | `/transaction-financiere`, `/api-mvola`, `/api-orange-money` |

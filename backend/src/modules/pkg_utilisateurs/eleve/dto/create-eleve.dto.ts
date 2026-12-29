@@ -25,10 +25,14 @@ export class CreateEleveDto {
   @IsOptional()
   parentId?: string;
 
-  @ApiProperty({ example: '2026-001' })
+  @ApiPropertyOptional({
+    example: 'MAT-2026-00125',
+    description:
+      'Matricule attribué automatiquement par le serveur (toute valeur transmise est ignorée à la création publique)',
+  })
   @IsString()
-  @IsNotEmpty()
-  matricule: string;
+  @IsOptional()
+  matricule?: string;
 
   @ApiPropertyOptional({ example: '2010-05-20' })
   @IsDateString()

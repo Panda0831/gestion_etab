@@ -90,7 +90,7 @@ Légende :
 [x] Activation / désactivation d'un compte (champ actif) + date de dernière connexion
 [ ] Dossiers élèves : pièces jointes (acte de naissance, certificat, photo)
 [ ] Gestion des parents : liaison multi-enfants, vérification du tuteur
-[ ] Matricule automatique à la création d'un élève
+[x] Matricule automatique à la création d'un élève
 
 ================================================================================
 = 3. STRUCTURE SCOLAIRE                                                       =
@@ -128,7 +128,7 @@ Légende :
 
 [x] Parcours d'inscription en ligne (formulaire de demande → statut EN_ATTENTE par défaut)
 [x] Tableau de bord des demandes en attente (liste filtrée par établissement)
-[~] Validation / refus d'inscription avec attribution de classe et motif — matricule encore figé ("3350")
+[x] Validation / refus d'inscription avec attribution de classe et motif
 [ ] Réinscription : demande, paiement lié, confirmation par le comptable
 [ ] Publier une annonce (type ANNONCE, sous-type ADMISSION_BREVET / ADMISSION_TEST / ADMISSION_DOSSIER)
 [ ] Publier la liste des fournitures par niveau

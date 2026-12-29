@@ -92,6 +92,8 @@ export default function DirectorDashboard({
   const [admissions, setAdmissions] = useState<any[]>([]);
   const [selectedAdmission, setSelectedAdmission] = useState<any | null>(null);
   const [assignClassId, setAssignClassId] = useState("");
+  const [motifRefusAdmission, setMotifRefusAdmission] = useState("");
+  const [refusEnCours, setRefusEnCours] = useState(false);
   const [activities, setActivities] = useState<any[]>([]);
   const [events, setEvents] = useState<any[]>([]);
   const [notation, setNotation] = useState<any | null>(null);
@@ -516,11 +518,19 @@ export default function DirectorDashboard({
     setSuccess("");
 
     try {
-      await post(`/eleve/${admissionId}/valider`, { classeId: assignClassId });
+      const res = await post<
+        { classeId: string },
+        { matricule?: string; message?: string }
+      >(`/eleve/${admissionId}/valider`, { classeId: assignClassId });
       setAdmissions((prev) => prev.filter((a) => a.id !== admissionId));
       setSelectedAdmission(null);
       setAssignClassId("");
-      setSuccess("L'élève a été inscrit et affecté à la classe avec succès.");
+      setMotifRefusAdmission("");
+      setSuccess(
+        res?.matricule
+          ? `L'élève a été inscrit et affecté à la classe avec succès. Matricule : ${res.matricule}.`
+          : "L'élève a été inscrit et affecté à la classe avec succès.",
+      );
       loadAllData();
     } catch (err) {
       setError(
@@ -532,20 +542,30 @@ export default function DirectorDashboard({
   };
 
   const handleRefuseAdmission = async (admissionId: string) => {
-    const motif = window.prompt("Motif du refus (facultatif) :") || "";
+    const motif = motifRefusAdmission.trim();
+    if (!motif) {
+      setSuccess("");
+      setError("Veuillez saisir un motif de refus avant de refuser la demande.");
+      return;
+    }
     setError("");
     setSuccess("");
+    setRefusEnCours(true);
 
     try {
-      await patch(`/eleve/${admissionId}`, {
-        statutInscription: "NON_INSCRIT",
-        ...(motif ? { motifRefus: motif } : {}),
-      });
+      await post<{ motif: string }, { id: string }>(
+        `/eleve/${admissionId}/refuser`,
+        { motif },
+      );
       setAdmissions((prev) => prev.filter((a) => a.id !== admissionId));
       setSelectedAdmission(null);
-      setSuccess("La demande a été refusée et archivée.");
+      setAssignClassId("");
+      setMotifRefusAdmission("");
+      setSuccess("La demande d'inscription a été refusée avec le motif indiqué.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur lors du refus.");
+    } finally {
+      setRefusEnCours(false);
     }
   };
 
@@ -1654,11 +1674,17 @@ export default function DirectorDashboard({
                             tabIndex={0}
                             aria-pressed={selectedAdmission?.id === adm.id}
                             className={`admission-card-row ${selectedAdmission?.id === adm.id ? "selected" : ""}`}
-                            onClick={() => setSelectedAdmission(adm)}
+                            onClick={() => {
+                              setSelectedAdmission(adm);
+                              setMotifRefusAdmission("");
+                              setError("");
+                            }}
                             onKeyDown={(e) => {
                               if (e.key === "Enter" || e.key === " ") {
                                 e.preventDefault();
                                 setSelectedAdmission(adm);
+                                setMotifRefusAdmission("");
+                                setError("");
                               }
                             }}
                           >
@@ -1670,7 +1696,8 @@ export default function DirectorDashboard({
                               <h4>
                                 {adm.prenom} {adm.nom}
                               </h4>
-                              <p>Parent: {adm.parentNom}</p>
+                              <p>Matricule : {adm.matricule || "—"}</p>
+                              <p>Parent: {adm.parentNom || "—"}</p>
                               <span className="status-badge-pending">
                                 En attente
                               </span>
@@ -1715,7 +1742,11 @@ export default function DirectorDashboard({
                             </p>
                             <p>
                               <strong>Téléphone :</strong>{" "}
-                              {selectedAdmission.telephoneParent}
+                              {selectedAdmission.telephoneParent || "—"}
+                            </p>
+                            <p>
+                              <strong>Matricule provisoire :</strong>{" "}
+                              {selectedAdmission.matricule || "—"}
                             </p>
                           </div>
 
@@ -1739,9 +1770,25 @@ export default function DirectorDashboard({
                               })}
                             </select>
 
+                            <label htmlFor="dir-motif-refus-admission">
+                              Motif du refus (obligatoire pour refuser) :
+                            </label>
+                            <textarea
+                              id="dir-motif-refus-admission"
+                              value={motifRefusAdmission}
+                              onChange={(e) =>
+                                setMotifRefusAdmission(e.target.value)
+                              }
+                              placeholder="Ex. : Acte de naissance manquant, dossier incomplet…"
+                              maxLength={1000}
+                              rows={3}
+                              disabled={refusEnCours}
+                            />
+
                             <div className="action-buttons-row">
                               <button
                                 className="btn btn-primary"
+                                disabled={refusEnCours}
                                 onClick={() =>
                                   handleAcceptAdmission(selectedAdmission.id)
                                 }
@@ -1754,6 +1801,7 @@ export default function DirectorDashboard({
                               </button>
                               <button
                                 className="btn btn-secondary"
+                                disabled={refusEnCours}
                                 onClick={() =>
                                   handleRefuseAdmission(selectedAdmission.id)
                                 }
@@ -1762,7 +1810,7 @@ export default function DirectorDashboard({
                                   size={16}
                                   style={{ marginRight: "6px" }}
                                 />{" "}
-                                Refuser
+                                {refusEnCours ? "Refus en cours…" : "Refuser"}
                               </button>
                             </div>
                           </div>

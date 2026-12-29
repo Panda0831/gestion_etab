@@ -47,6 +47,7 @@ const LIBELLES_CHAMPS: Record<string, string> = {
   type: 'Le type',
   statut: 'Le statut',
   statutInscription: 'Le statut d’inscription',
+  motif: 'Le motif du refus',
   mention: 'La mention',
   dateNaissance: 'La date de naissance',
   dateEvaluation: 'La date de l’évaluation',
