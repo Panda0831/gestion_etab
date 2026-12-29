@@ -27,7 +27,7 @@ Légende :
 [x] Normalisation de la gestion d'erreurs (filtre d'exception global, codes HTTP cohérents)
 [x] Validation DTO systématique (class-validator) + whitelist / transform
 [x] middlewares sécurité : helmet, throttler, CORS configuré par environnement
-[ ] Journalisation structurée (nestjs-pino / pino-http) et corrélation des requêtes
+[x] Journalisation structurée (nestjs-pino / pino-http) et corrélation des requêtes
 [ ] AuditLog : intercepteur transversal qui trace toute opération sensible (création/modification/suppression)
 
 ================================================================================

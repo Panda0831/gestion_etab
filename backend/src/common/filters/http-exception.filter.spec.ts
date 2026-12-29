@@ -29,6 +29,7 @@ import {
   traduireMessageTechniqueHttp,
 } from './http-exception.filter';
 import { THROTTLE_ERROR_MESSAGE } from '../security/security-config';
+import { executerAvecContexteRequete } from '../logging/request-context';
 
 const CLIENT_VERSION = '5.22.0';
 
@@ -643,6 +644,31 @@ describe('GlobalHttpExceptionFilter et fonctions de normalisation', () => {
       expect(JSON.stringify(corps)).not.toContain('postgres123');
       expect(logSpy).toHaveBeenCalledTimes(1);
       expect(String(logSpy.mock.calls[0][0])).toContain('postgres123');
+    });
+
+    it('inclut le requestId du contexte dans le log 5xx sans l’ajouter au corps JSON', () => {
+      const { host, status, json } = creerHostHttp({
+        originalUrl: '/bulletin/generer',
+        method: 'GET',
+      });
+
+      executerAvecContexteRequete('corr-test-500', () => {
+        filter.catch(new Error('panne interne'), host);
+      });
+
+      expect(status).toHaveBeenCalledWith(500);
+      const corps = json.mock.calls[0][0] as Record<string, unknown>;
+      expect(Object.keys(corps).sort()).toEqual([
+        'error',
+        'message',
+        'path',
+        'statusCode',
+        'timestamp',
+      ]);
+      expect(JSON.stringify(corps)).not.toContain('corr-test-500');
+      expect(logSpy).toHaveBeenCalledTimes(1);
+      expect(String(logSpy.mock.calls[0][0])).toContain('corr-test-500');
+      expect(String(logSpy.mock.calls[0][0])).toContain('panne interne');
     });
 
     it('utilise le repli url ou « / » pour path et « HTTP » si method est absente', () => {

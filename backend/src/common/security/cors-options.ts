@@ -63,6 +63,7 @@ export function buildCorsOptions(env: EnvLike = process.env): CorsOptions {
       'Authorization',
       'X-Requested-With',
       'Accept',
+      'X-Request-Id',
     ],
     exposedHeaders: [
       'Content-Disposition',
@@ -71,6 +72,7 @@ export function buildCorsOptions(env: EnvLike = process.env): CorsOptions {
       'X-RateLimit-Remaining',
       'X-RateLimit-Reset',
       'Retry-After',
+      'X-Request-Id',
     ],
     maxAge: 600,
   };

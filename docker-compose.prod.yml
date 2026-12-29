@@ -54,6 +54,7 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-gestion_etab}?schema=public
       REDIS_HOST: redis

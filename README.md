@@ -13,6 +13,7 @@ Système complet de gestion d'établissement scolaire : administration, structur
 - [Sécurité HTTP](#sécurité-http)
 - [Rôles et contrôle d'accès](#rôles-et-contrôle-daccès)
 - [Gestion des erreurs](#gestion-des-erreurs)
+- [Journalisation et corrélation](#journalisation-et-corrélation)
 - [Principaux endpoints de l'API](#principaux-endpoints-de-lapi)
 - [Temps réel (Socket.io)](#temps-réel-socketio)
 - [Scripts npm](#scripts-npm)
@@ -259,6 +260,32 @@ Toutes les erreurs HTTP de l'API (routes REST) passent par un filtre global enre
 | `500 Internal Server Error` | Toute erreur non maîtrisée ou `5xx` : message générique `Une erreur interne est survenue. Veuillez réessayer plus tard.` |
 
 > **Sécurité des erreurs `5xx`** : le détail technique (stack trace, requêtes SQL, messages de connexion PostgreSQL, codes Prisma non mappés comme `P1001`) n'est **jamais** renvoyé au client ; il est uniquement journalisé côté serveur via `Logger.error`. Les erreurs renvoyées par `body-parser` ne divulguent pas non plus le contenu brut de la requête. Les contextes non HTTP (WebSocket `/messagerie`, RPC) ne sont pas affectés par la sérialisation HTTP : pour Socket.io, le filtre conserve le comportement natif `BaseWsExceptionFilter` (`emit('exception', …)`).
+
+## Journalisation et corrélation
+
+Le backend journalise au format **JSON structuré** via **`nestjs-pino` / `pino-http`** (`LoggingModule` dans `backend/src/common/logging/`). En production et en développement lancé via `main.ts`, le logger Nest est remplacé par Pino (`NestFactory.create(..., { bufferLogs: true })` puis `app.useLogger(app.get(Logger))`) : tous les `Logger` de NestJS produisent des lignes JSON exploitables par un agrégateur (Loki, ELK, Datadog…).
+
+### En-tête `X-Request-Id` (corrélation)
+
+- **Chaque réponse HTTP** possède un en-tête `X-Request-Id` (succès `2xx`, erreurs `4xx`, `429`, `5xx`).
+- Si le client envoie un en-tête entrant `x-request-id` **sûr** (1 à 128 caractères parmi `A-Z a-z 0-9 . _ : -`), il est **repris** pour faciliter le suivi de bout en bout depuis le frontend ou un reverse proxy. Sinon (caractères spéciaux, espaces, longueur excessive), un **UUID v4** est généré côté serveur.
+- `X-Request-Id` est inclus dans `allowedHeaders` et `exposedHeaders` de la configuration CORS : le frontend peut donc l'envoyer et le lire sur une origine différente.
+- Côté serveur, l'identifiant est disponible partout dans la requête via `getRequestId()` (`backend/src/common/logging/request-context.ts`, basé sur `AsyncLocalStorage`), même dans les services ou le filtre d'exceptions sans recevoir `req`.
+
+### Contenu des journaux et confidentialité
+
+- **Logs de requête HTTP automatiques** : une ligne à la fin de chaque requête avec `reqId`, `req: { id, method, url }` (**sans la query string** ni les en-têtes), `res: { statusCode }` et `responseTime`. Niveau automatique : `info` pour les succès, `warn` pour les `4xx`, `error` pour les `5xx`. Les assets de Swagger (`/api`, `/api/...`, `/api-json`) et `/favicon.ico` sont exclus de ce log automatique.
+- **Logs applicatifs** : dans le contexte d'une requête, chaque ligne émise via un `Logger` Nest ou `PinoLogger` contient automatiquement `reqId` et `context` (nom de la classe). Les erreurs `5xx` du filtre global incluent en plus `[requête <requestId>]` dans le message serveur, **sans modifier** le contrat JSON à 5 clés renvoyé au client.
+- **Masquage des secrets (`redact`)** : les champs `motDePasse`, `motDePasseActuel`, `nouveauMotDePasse`, `password`, `token`, `accessToken`, `refreshToken`, `secret`, `jwtSecret` (jusqu'à 6 niveaux d'imbrication) ainsi que les en-têtes `authorization` et `cookie` sont remplacés par `"[REDACTED]"`.
+- **Niveau global** : variable `LOG_LEVEL` (`fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent`). Par défaut `info`, ou `silent` lorsque `NODE_ENV=test` pour garder la sortie des tests lisible.
+
+Exemple de ligne de log de fin de requête :
+
+```json
+{"level":30,"time":1767000000000,"reqId":"corr-123","req":{"id":"corr-123","method":"GET","url":"/eleve"},"res":{"statusCode":200},"responseTime":8,"msg":"request completed"}
+```
+
+> **Lecture formatée en développement (optionnel)** : les logs sont écrits en JSON brut sur la sortie standard. Pour les colorer en local sans ajouter de dépendance de production, on peut utiliser `npx pino-pretty` à la demande : `npm run start:dev --workspace=backend | npx pino-pretty`.
 
 ## Principaux endpoints de l'API
 

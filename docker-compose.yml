@@ -58,6 +58,7 @@ services:
     environment:
       HOME: /tmp
       NODE_ENV: ${NODE_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       CHOKIDAR_USEPOLLING: "true"
       WATCHPACK_POLLING: "true"
 

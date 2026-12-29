@@ -79,8 +79,13 @@ describe('CORS par environnement', () => {
       const opts = buildCorsOptions({ CORS_ORIGIN: 'https://ecole.mg' });
       expect(opts.methods).toContain('PATCH');
       expect(opts.allowedHeaders).toContain('Authorization');
+      expect(opts.allowedHeaders).toContain('X-Request-Id');
       expect(opts.exposedHeaders).toEqual(
-        expect.arrayContaining(['Content-Disposition', 'Retry-After']),
+        expect.arrayContaining([
+          'Content-Disposition',
+          'Retry-After',
+          'X-Request-Id',
+        ]),
       );
       expect(opts.maxAge).toBe(600);
     });

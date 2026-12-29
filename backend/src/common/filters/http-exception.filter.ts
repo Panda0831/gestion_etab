@@ -10,6 +10,7 @@ import { WsException } from '@nestjs/websockets';
 import { Prisma } from '@prisma/client';
 import { MulterError } from 'multer';
 import { STATUS_CODES } from 'http';
+import { getRequestId } from '../logging/request-context';
 
 export interface CorpsErreurNormalise {
   statusCode: number;
@@ -640,8 +641,10 @@ export class GlobalHttpExceptionFilter implements ExceptionFilter {
 
     if (erreur.status >= 500) {
       const detail = erreur.detailServeur ?? exception;
+      const requestId = getRequestId();
+      const correlation = requestId ? ` [requête ${requestId}]` : '';
       this.logger.error(
-        `[${request.method ?? 'HTTP'} ${path}] ${erreur.status} — ${decrireException(detail)}`,
+        `[${request.method ?? 'HTTP'} ${path}]${correlation} ${erreur.status} — ${decrireException(detail)}`,
       );
     }
 
