@@ -57,6 +57,9 @@ jobs:
       - name: Migrations PostgreSQL
         run: npx prisma migrate deploy
 
+      - name: Seed de référence (idempotent)
+        run: npm run prisma:seed
+
       - name: Tests e2e des parcours clés
         run: npm run test:e2e
 

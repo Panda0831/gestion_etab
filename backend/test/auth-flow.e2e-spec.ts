@@ -2,8 +2,11 @@ import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { AppModule } from '../../app.module';
-import { PrismaService } from '../../prisma/prisma.service';
+import { TypeEtablissement } from '@prisma/client';
+import { AppModule } from '../src/app.module';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { buildValidationPipe } from '../src/common/validation/validation-messages';
+import { configureSecuriteHttp } from '../src/common/security/security-config';
 
 process.env.JWT_SECRET = process.env.JWT_SECRET ?? 'test-secret';
 process.env.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN ?? '1h';
@@ -30,6 +33,7 @@ describe('Auth (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let etablissementId: string;
+  let etablissementCreeId: string | undefined;
   const email = `e2e-${Date.now()}@example.com`;
   const motDePasse = 'secret123';
 
@@ -39,21 +43,39 @@ describe('Auth (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    configureSecuriteHttp(app);
+    app.useGlobalPipes(buildValidationPipe());
     await app.init();
 
     prisma = app.get(PrismaService);
-    const etablissement = await prisma.etablissement.findFirst();
-    if (!etablissement) {
-      throw new Error(
-        'Aucun établissement en base : impossible de tester auth',
-      );
+    const existant = await prisma.etablissement.findFirst();
+    if (existant) {
+      etablissementId = existant.id;
+    } else {
+      const cree = await prisma.etablissement.create({
+        data: {
+          nom: 'Établissement E2E Auth',
+          type: TypeEtablissement.LYCEE,
+        },
+      });
+      etablissementId = cree.id;
+      etablissementCreeId = cree.id;
     }
-    etablissementId = etablissement.id;
   });
 
   afterAll(async () => {
-    await prisma.utilisateur.deleteMany({ where: { email } });
-    await app.close();
+    try {
+      if (prisma) {
+        await prisma.utilisateur.deleteMany({ where: { email } });
+        if (etablissementCreeId) {
+          await prisma.etablissement.deleteMany({
+            where: { id: etablissementCreeId },
+          });
+        }
+      }
+    } finally {
+      await app?.close();
+    }
   });
 
   it('POST /auth/register -> 201 avec token, sans motDePasse', async () => {
