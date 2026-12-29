@@ -87,7 +87,7 @@ Légende :
 [ ] Écran "Mon profil" : modification nom, prénom, téléphone, mot de passe
 [ ] Authentification : mot de passe oublié / réinitialisation par email
 [ ] Invitation par email avec lien de création de compte (rôle présélectionné)
-[ ] Activation / désactivation d'un compte (champ actif) + date de dernière connexion
+[x] Activation / désactivation d'un compte (champ actif) + date de dernière connexion
 [ ] Dossiers élèves : pièces jointes (acte de naissance, certificat, photo)
 [ ] Gestion des parents : liaison multi-enfants, vérification du tuteur
 [ ] Matricule automatique à la création d'un élève

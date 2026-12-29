@@ -346,6 +346,49 @@ export default function DirectorDashboard({
     }
   };
 
+  const [statutLoadingId, setStatutLoadingId] = useState<string | null>(null);
+
+  const handleToggleStaffStatut = async (member: any) => {
+    const nouveauStatut = !member.actif;
+    setStatutLoadingId(member.id);
+    setError("");
+    setSuccess("");
+    try {
+      const updated = await patch<any, any>(
+        `/utilisateur/${member.id}/statut`,
+        { actif: nouveauStatut }
+      );
+      setStaff((prev) =>
+        prev.map((m) =>
+          m.id === member.id ? { ...m, ...updated, actif: nouveauStatut } : m
+        )
+      );
+      setSuccess(
+        nouveauStatut
+          ? `Le compte de ${member.prenom} ${member.nom} a été réactivé.`
+          : `Le compte de ${member.prenom} ${member.nom} a été désactivé.`
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Impossible de modifier le statut du compte."
+      );
+    } finally {
+      setStatutLoadingId(null);
+    }
+  };
+
+  const formatDerniereConnexion = (valeur?: string | null) => {
+    if (!valeur) return "Jamais connecté";
+    const date = new Date(valeur);
+    if (Number.isNaN(date.getTime())) return "Jamais connecté";
+    return `Dernière connexion : ${date.toLocaleString("fr-FR", {
+      dateStyle: "short",
+      timeStyle: "short",
+    })}`;
+  };
+
   const handleStartEditNiveau = (niv: Niveau) => {
     setEditNiveauId(niv.id);
     setEditNiveauForm({
@@ -1548,6 +1591,34 @@ export default function DirectorDashboard({
                               >
                                 {member.role}
                               </span>
+                              <span
+                                className={`statut-compte-pill ${member.actif !== false ? "actif" : "inactif"}`}
+                              >
+                                {member.actif !== false ? "Actif" : "Désactivé"}
+                              </span>
+                              <p className="staff-derniere-connexion">
+                                {formatDerniereConnexion(member.derniereConnexion)}
+                              </p>
+                              <button
+                                type="button"
+                                className={`btn btn-statut ${member.actif !== false ? "btn-desactiver" : "btn-reactiver"}`}
+                                disabled={
+                                  member.id === user?.id ||
+                                  statutLoadingId === member.id
+                                }
+                                title={
+                                  member.id === user?.id
+                                    ? "Vous ne pouvez pas désactiver votre propre compte"
+                                    : undefined
+                                }
+                                onClick={() => handleToggleStaffStatut(member)}
+                              >
+                                {statutLoadingId === member.id
+                                  ? "…"
+                                  : member.actif !== false
+                                    ? "Désactiver"
+                                    : "Activer"}
+                              </button>
                             </div>
                           </div>
                         ))}

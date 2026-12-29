@@ -35,6 +35,9 @@ describe('AuthService', () => {
 
   const jwtService = {
     signAsync: jest.fn().mockResolvedValue('jwt-token'),
+    verifyAsync: jest
+      .fn()
+      .mockResolvedValue({ exp: Math.floor(Date.now() / 1000) + 3600 }),
   };
 
   beforeEach(async () => {
@@ -114,6 +117,92 @@ describe('AuthService', () => {
       expect(result.accessToken).toBe('jwt-token');
       expect(result.utilisateur).not.toHaveProperty('motDePasse');
       expect(prisma.utilisateur.update).toHaveBeenCalled();
+    });
+
+    it('devrait refuser un compte désactivé (401) sans mettre à jour derniereConnexion', async () => {
+      const hash = bcrypt.hashSync('secret123', 4);
+      const userInactif = { ...mockUser, motDePasse: hash, actif: false };
+      prisma.utilisateur.findFirst.mockResolvedValue(userInactif);
+
+      await expect(
+        service.login({ email: 'jean@example.com', motDePasse: 'secret123' }),
+      ).rejects.toThrow(UnauthorizedException);
+      await expect(
+        service.login({ email: 'jean@example.com', motDePasse: 'secret123' }),
+      ).rejects.toThrow(/compte est désactivé/i);
+
+      expect(prisma.utilisateur.update).not.toHaveBeenCalled();
+      expect(jwtService.signAsync).not.toHaveBeenCalled();
+    });
+
+    it('devrait chercher par couple (etablissementId, email) quand etablissementId est fourni', async () => {
+      const hash = bcrypt.hashSync('secret123', 4);
+      prisma.utilisateur.findUnique.mockResolvedValue({
+        ...mockUser,
+        motDePasse: hash,
+      });
+      prisma.utilisateur.update.mockResolvedValue(mockUser);
+
+      await service.login({
+        email: 'jean@example.com',
+        motDePasse: 'secret123',
+        etablissementId: 'uuid-eb',
+      });
+      expect(prisma.utilisateur.findUnique).toHaveBeenCalledWith({
+        where: {
+          etablissementId_email: {
+            etablissementId: 'uuid-eb',
+            email: 'jean@example.com',
+          },
+        },
+      });
+    });
+  });
+
+  describe('issueToken', () => {
+    const dto: LoginDto = {
+      email: 'jean@example.com',
+      motDePasse: 'secret123',
+    };
+
+    it('retourne accessToken, tokenType Bearer et expiresIn pour un compte actif', async () => {
+      const hash = bcrypt.hashSync('secret123', 4);
+      prisma.utilisateur.findFirst.mockResolvedValue({
+        ...mockUser,
+        motDePasse: hash,
+      });
+      prisma.utilisateur.update.mockResolvedValue(mockUser);
+
+      const result = await service.issueToken(dto);
+      expect(result.accessToken).toBe('jwt-token');
+      expect(result.tokenType).toBe('Bearer');
+      expect(typeof result.expiresIn).toBe('number');
+      expect(result.expiresIn!).toBeGreaterThan(0);
+    });
+
+    it('refuse un compte désactivé avec 401 et ne met pas à jour derniereConnexion', async () => {
+      const hash = bcrypt.hashSync('secret123', 4);
+      prisma.utilisateur.findFirst.mockResolvedValue({
+        ...mockUser,
+        motDePasse: hash,
+        actif: false,
+      });
+
+      await expect(service.issueToken(dto)).rejects.toThrow(
+        UnauthorizedException,
+      );
+      await expect(service.issueToken(dto)).rejects.toThrow(
+        'Ce compte est désactivé. Veuillez contacter la direction de l’établissement.',
+      );
+      expect(prisma.utilisateur.update).not.toHaveBeenCalled();
+      expect(jwtService.signAsync).not.toHaveBeenCalled();
+    });
+
+    it('rejette des identifiants invalides', async () => {
+      prisma.utilisateur.findFirst.mockResolvedValue(null);
+      await expect(service.issueToken(dto)).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
   });
 

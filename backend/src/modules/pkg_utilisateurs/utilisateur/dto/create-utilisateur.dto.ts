@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MinLength,
 } from 'class-validator';
 import { RoleUtilisateur } from '@prisma/client';
 
@@ -26,8 +27,13 @@ export class CreateUtilisateurDto {
   @IsNotEmpty()
   email: string;
 
-  @ApiProperty({ example: 'motdepasse123', description: 'Mot de passe' })
+  @ApiProperty({
+    example: 'motdepasse123',
+    description: 'Mot de passe (minimum 6 caractères)',
+    minLength: 6,
+  })
   @IsString()
+  @MinLength(6)
   @IsNotEmpty()
   motDePasse: string;
 

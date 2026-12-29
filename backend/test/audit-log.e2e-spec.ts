@@ -322,7 +322,10 @@ describe('AuditLog — intercepteur transversal et sécurisation du journal (e2e
     });
 
     it('ne trace pas une tentative de connexion échouée (401)', async () => {
-      const filtreLogin = { action: { contains: '/auth/login' } };
+      const filtreLogin = {
+        action: { contains: '/auth/login' },
+        utilisateurId: dirA.id,
+      };
       const avant = await prisma.auditLog.count({ where: filtreLogin });
 
       const res = await request(app.getHttpServer()).post('/auth/login').send({

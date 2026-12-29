@@ -44,6 +44,10 @@ export function buildSwaggerConfig() {
         'Toute requête `POST`, `PUT`, `PATCH` ou `DELETE` aboutissant à un statut `2xx` (hors `/audit-log`) est consignée automatiquement dans `AuditLog` (auteur, action, entité, identifiant, corps masqué, IP).',
         'La consultation `/audit-log` est réservée au rôle `DIRECTEUR`, limitée à son établissement et **immuable** (aucune modification ni suppression d’entrée). Les mots de passe et jetons sont remplacés par `"[REDACTED]"`.',
         '',
+        '## Comptes utilisateurs et activation',
+        'Toutes les routes `/utilisateur` exigent un jeton JWT et sont limitées à l’établissement du jeton. La création, la modification, la suppression et l’activation/désactivation (`PATCH /utilisateur/:id/statut`) sont réservées au `DIRECTEUR` (la lecture de liste est aussi ouverte aux `SECRETAIRE` et `COMPTABLE`).',
+        'Un compte désactivé (`actif = false`) reçoit un `401` sur `/auth/login` et `/auth/token` sans mise à jour de `derniereConnexion`.',
+        '',
         '## Temps réel',
         'La messagerie instantanée utilise **Socket.io** sur le namespace `/messagerie` (hors REST).',
       ].join('\n'),
@@ -72,7 +76,10 @@ export function buildSwaggerConfig() {
       'Indicateurs, activités récentes et événements à venir',
     )
     .addTag('Système', 'État et informations générales de l’API')
-    .addTag('Utilisateurs', 'Comptes utilisateurs de l’établissement')
+    .addTag(
+      'Utilisateurs',
+      'Comptes utilisateurs de l’établissement (authentifié, scopé établissement ; activation/désactivation par le directeur via PATCH /utilisateur/:id/statut)',
+    )
     .addTag(
       'Élèves',
       'Inscriptions, admissions, dossiers élèves et suivi parent',

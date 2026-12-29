@@ -226,6 +226,25 @@ Authentification par jeton **JWT Bearer** (`Authorization: Bearer <token>`). Tro
 
 Le scoping métier repose sur `@CurrentUser().etablissementId` : chaque utilisateur n'accède qu'aux données de son établissement.
 
+### Activation / désactivation des comptes et sécurité de `/utilisateur`
+
+- **Statut du compte (`actif`) et dernière connexion** : chaque connexion réussie (`POST /auth/login` ou `POST /auth/token`) met à jour `derniereConnexion` **uniquement pour un compte actif**.
+- **Refus des comptes désactivés** : si `actif === false`, même le bon mot de passe est refusé avec un **`401`** et le message français `Ce compte est désactivé. Veuillez contacter la direction de l’établissement.` — sans mettre à jour `derniereConnexion` ni émettre de jeton. Un jeton émis *avant* désactivation reste techniquement valide jusqu'à expiration (la vérification porte sur la connexion, sans requête base dans `JwtAuthGuard`).
+- **Activation / désactivation** : `PATCH /utilisateur/:id/statut` avec corps `{ "actif": true | false }` (`StatutUtilisateurDto` valide un booléen strict).
+  - Réservé au **`DIRECTEUR`** (`@Roles`) et limité à un compte **de son établissement** (sinon `404 Utilisateur introuvable`).
+  - Un directeur **ne peut pas désactiver son propre compte** (`400 Vous ne pouvez pas désactiver votre propre compte`).
+  - L'interface direction (**Gestion du personnel**) affiche le badge `Actif`/`Désactivé`, la date de dernière connexion et le bouton `Activer` / `Désactiver` (grisé sur son propre compte).
+- **Sécurisation complète de `/utilisateur`** (plus aucune route publique — `401` sans jeton, `403` si rôle non autorisé) :
+  | Route | Accès | Règles appliquées |
+  | --- | --- | --- |
+  | `POST /utilisateur` | `DIRECTEUR` | `etablissementId` forcé depuis le JWT (jamais depuis le corps), mot de passe haché, doublon d'email dans l'établissement → `409` français. |
+  | `GET /utilisateur` | `DIRECTEUR`, `SECRETAIRE`, `COMPTABLE` | Toujours filtré par l'`etablissementId` du JWT (un paramètre `?etablissementId=` externe est ignoré), jamais de `motDePasse`. |
+  | `GET /utilisateur/:id` | Administration du même établissement ou **le titulaire lui-même** | `403` si un non-admin lit un tiers ; `404` cross-établissement ; `400` si l'identifiant n'est pas un UUID. |
+  | `PATCH /utilisateur/:id` | `DIRECTEUR` | `UpdateUtilisateurDto` explicite (`email`, `motDePasse` ≥ 6 car., `nom`, `prenom`, `telephone`) : la whitelist retire `role`, `etablissementId` et `actif` ; scoping établissement. |
+  | `PATCH /utilisateur/:id/statut` | `DIRECTEUR` | Activation / désactivation scopée (règles ci-dessus). |
+  | `DELETE /utilisateur/:id` | `DIRECTEUR` | Scopé à l'établissement, interdiction de s'auto-supprimer (`400`), réponse **sans `motDePasse`** (l'ancienne route renvoyait le hash). |
+- **Inscription publique préservée** : la page `/inscription` (`Inscription.tsx`) crée désormais le compte élève via `POST /auth/register` (public, comme celui du parent) au lieu de l'ancien `POST /utilisateur` public qui permettait de forger n'importe quel rôle. La création de dossier élève/parent reste ensuite faite via `/eleve` et `/parent`.
+
 ## Gestion des erreurs
 
 Toutes les erreurs HTTP de l'API (routes REST) passent par un filtre global enregistré via `APP_FILTER` (`GlobalHttpExceptionFilter` dans `backend/src/common/filters/http-exception.filter.ts`). Elles respectent le schéma OpenAPI `ApiErrorResponseDto` avec **exactement 5 champs** :
@@ -327,7 +346,7 @@ Documentation interactive complète : **`/api`** (Swagger UI). Pour tester une r
 | Domaine | Préfixes / exemples d'endpoints |
 | --- | --- |
 | Authentification | `POST /auth/login`, `POST /auth/register`, `POST /auth/token` (publics), `GET /auth/profile` |
-| Utilisateurs & profils | `/utilisateur`, `/eleve` (dont inscription, absences, notes), `/parent`, `/pointage` (présences) |
+| Utilisateurs & profils | `/utilisateur` (protégé, scopé établissement, dont `PATCH /utilisateur/:id/statut`), `/eleve` (dont inscription, absences, notes), `/parent`, `/pointage` (présences) |
 | Structure scolaire | `/etablissement`, `/niveau`, `/classe`, `/matiere`, `/professeur-matiere`, `/emploi-du-temps` |
 | Pédagogie & évaluations | `/cours`, `/cours-media` (upload MinIO), `/evaluation`, `/note`, `/parametre-notation`, `/bulletin`, `/bulletin-detail` |
 | Finance & paiements | `/transaction-financiere`, `/api-mvola`, `/api-orange-money` |

@@ -120,6 +120,12 @@ export class AuthService {
       return null;
     }
 
+    if (!user.actif) {
+      throw new UnauthorizedException(
+        'Ce compte est désactivé. Veuillez contacter la direction de l’établissement.',
+      );
+    }
+
     await this.prisma.utilisateur.update({
       where: { id: user.id },
       data: { derniereConnexion: new Date() },

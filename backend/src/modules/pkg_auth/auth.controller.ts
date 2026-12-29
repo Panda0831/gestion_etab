@@ -97,7 +97,7 @@ export class AuthController {
   @ApiOkResponse({ description: 'Jeton généré', type: AuthReponseDto })
   @ApiUnauthorizedResponse({
     type: ApiErrorResponseDto,
-    description: 'Identifiants invalides',
+    description: 'Identifiants invalides ou compte désactivé',
   })
   @ApiTooManyRequestsResponse({
     type: ApiErrorResponseDto,

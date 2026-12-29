@@ -201,8 +201,8 @@ function Inscription() {
     setEleveLoading(true);
     try {
       const matriculeTemp = "3350";
-      const createdEleveUser = await post<any, User>(
-        "/utilisateur",
+      const createdEleveUser = await post<any, { utilisateur: { id: string } }>(
+        "/auth/register",
         {
           email: eleveEmail,
           nom: eleveNom,
@@ -216,7 +216,7 @@ function Inscription() {
       );
 
       const elevePayload: ElevePayload = {
-        utilisateurId: createdEleveUser.id,
+        utilisateurId: createdEleveUser.utilisateur.id,
         classeId: classe,
         parentId: parentId,
         dateNaissance,
