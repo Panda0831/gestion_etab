@@ -682,10 +682,11 @@ describe('GlobalHttpExceptionFilter et fonctions de normalisation', () => {
 
     it('en contexte WebSocket émet l’événement exception comme le filtre natif Nest', () => {
       const emit = jest.fn();
+      const switchToHttp = jest.fn();
       const host = {
         getType: () => 'ws',
         switchToWs: () => ({ getClient: () => ({ emit }) }),
-        switchToHttp: jest.fn(),
+        switchToHttp,
       } as unknown as ArgumentsHost;
 
       filter.catch(new WsException('Discussion introuvable'), host);
@@ -711,7 +712,7 @@ describe('GlobalHttpExceptionFilter et fonctions de normalisation', () => {
         status: 'error',
         message: 'Une erreur est survenue.',
       });
-      expect(host.switchToHttp).not.toHaveBeenCalled();
+      expect(switchToHttp).not.toHaveBeenCalled();
     });
 
     it('en contexte WebSocket convertit une erreur non WsException en réponse générique sans fuite', () => {

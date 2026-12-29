@@ -337,6 +337,31 @@ function isObjet(val: unknown): val is Record<string, unknown> {
   return typeof val === 'object' && val !== null;
 }
 
+/** Décrit une exception pour la journalisation serveur sans produire « [object Object] ». */
+function decrireException(valeur: unknown): string {
+  if (valeur instanceof Error) {
+    return valeur.stack ?? `${valeur.name}: ${valeur.message}`;
+  }
+  if (typeof valeur === 'string') {
+    return valeur;
+  }
+  if (
+    typeof valeur === 'number' ||
+    typeof valeur === 'boolean' ||
+    typeof valeur === 'bigint'
+  ) {
+    return String(valeur);
+  }
+  if (valeur === null || valeur === undefined) {
+    return String(valeur);
+  }
+  try {
+    return JSON.stringify(valeur) ?? Object.prototype.toString.call(valeur);
+  } catch {
+    return Object.prototype.toString.call(valeur);
+  }
+}
+
 /** Extrait et normalise le message d'une HttpException Nest (string, tableau ou objet custom). */
 export function normaliserHttpException(
   exception: HttpException,
@@ -376,7 +401,7 @@ export function normaliserHttpException(
       ? messageBrut
       : Array.isArray(messageBrut)
         ? messageBrut.join(' | ')
-        : JSON.stringify(response);
+        : decrireException(response);
 
   return {
     status,
@@ -412,7 +437,7 @@ export function normaliserErreurPrisma(
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
       message: MESSAGE_ERREUR_INTERNE_FR,
-      detailServeur: `Erreur Prisma non mappée (${code}): ${exception instanceof Error ? exception.message : String(exception)}`,
+      detailServeur: `Erreur Prisma non mappée (${code}): ${decrireException(exception)}`,
     };
   }
 
@@ -424,8 +449,7 @@ export function normaliserErreurPrisma(
       status: HttpStatus.BAD_REQUEST,
       message:
         'Les données envoyées ne correspondent pas au format attendu par le serveur.',
-      detailServeur:
-        exception instanceof Error ? exception.message : String(exception),
+      detailServeur: decrireException(exception),
     };
   }
 
@@ -438,7 +462,7 @@ export function normaliserErreurPrisma(
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
       message: MESSAGE_ERREUR_INTERNE_FR,
-      detailServeur: `Erreur Prisma interne (${nomConstructeur}): ${exception instanceof Error ? exception.message : String(exception)}`,
+      detailServeur: `Erreur Prisma interne (${nomConstructeur}): ${decrireException(exception)}`,
     };
   }
 
@@ -555,7 +579,7 @@ export function resoudreErreur(exception: unknown): ErreurMappee {
       detailServeur:
         exception instanceof Error
           ? `${exception.name}: ${exception.message}`
-          : String(exception),
+          : decrireException(exception),
     }
   );
 }
@@ -617,11 +641,7 @@ export class GlobalHttpExceptionFilter implements ExceptionFilter {
     if (erreur.status >= 500) {
       const detail = erreur.detailServeur ?? exception;
       this.logger.error(
-        `[${request.method ?? 'HTTP'} ${path}] ${erreur.status} — ${
-          detail instanceof Error
-            ? (detail.stack ?? detail.message)
-            : String(detail)
-        }`,
+        `[${request.method ?? 'HTTP'} ${path}] ${erreur.status} — ${decrireException(detail)}`,
       );
     }
 
@@ -656,7 +676,7 @@ export class GlobalHttpExceptionFilter implements ExceptionFilter {
     }
 
     this.logger.error(
-      `Exception WebSocket non gérée : ${exception instanceof Error ? exception.message : String(exception)}`,
+      `Exception WebSocket non gérée : ${decrireException(exception)}`,
     );
     client.emit('exception', {
       status: 'error',
