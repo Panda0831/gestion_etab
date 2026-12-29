@@ -14,6 +14,7 @@ Système complet de gestion d'établissement scolaire : administration, structur
 - [Rôles et contrôle d'accès](#rôles-et-contrôle-daccès)
 - [Gestion des erreurs](#gestion-des-erreurs)
 - [Journalisation et corrélation](#journalisation-et-corrélation)
+- [Journal d'audit (AuditLog)](#journal-daudit-auditlog)
 - [Principaux endpoints de l'API](#principaux-endpoints-de-lapi)
 - [Temps réel (Socket.io)](#temps-réel-socketio)
 - [Scripts npm](#scripts-npm)
@@ -286,6 +287,36 @@ Exemple de ligne de log de fin de requête :
 ```
 
 > **Lecture formatée en développement (optionnel)** : les logs sont écrits en JSON brut sur la sortie standard. Pour les colorer en local sans ajouter de dépendance de production, on peut utiliser `npx pino-pretty` à la demande : `npm run start:dev --workspace=backend | npx pino-pretty`.
+
+## Journal d'audit (AuditLog)
+
+En complément des logs techniques Pino, EduGest conserve un **journal d'audit métier persistant en base PostgreSQL** (table `audit_log`, modèle Prisma `AuditLog`).
+
+### Écriture automatique transversale
+
+- `AuditLogInterceptor` est enregistré globalement (`APP_INTERCEPTOR` dans `PkgPersistenceModule`).
+- **Périmètre tracé** : uniquement les contextes **HTTP** dont la méthode est `POST`, `PUT`, `PATCH` ou `DELETE` et dont la réponse est un succès **`2xx`** (`200`, `201`, `204`…). Les lectures (`GET`), les erreurs métier (`4xx`, `5xx`, exceptions) et les routes `/audit-log` ne génèrent pas d'entrée automatique.
+- **Exclusion explicite** : le décorateur `@SkipAuditLog()` (exporté par `audit-log.interceptor.ts`) exclut une route ou un contrôleur de l'audit automatique.
+- **Contenu enregistré** :
+  - `action` : méthode HTTP et gabarit de route (ex. `POST /niveau`, `PATCH /niveau/:id`, max 100 caractères) ;
+  - `entite` : nom du contrôleur sans le suffixe `Controller` (ex. `Niveau`, `Eleve`), sinon premier segment de l'URL (max 50 caractères) ;
+  - `entiteId` : UUID de l'entité concernée (`params.id` prioritaire, sinon `resultat.id` ou `resultat.utilisateur.id` si ce sont des UUID valides), sinon `null` ;
+  - `utilisateurId` : `sub` du JWT vérifié comme existant en base ; pour les routes publiques (`login`, `register`), l'identifiant de l'utilisateur retourné ; sinon `null` (évite toute violation de clé étrangère) ;
+  - `ipAdresse` : adresse IP de la requête ; `dateAction` : horodatage automatique ;
+  - `nouvelleValeur` : corps de la requête **sanitisé et borné**, ou `{ methode, query, params }` si le corps est vide. **La réponse métier n'est jamais copiée** : un jeton `accessToken` retourné par `/auth/login` ou `/auth/register` n'est donc jamais persisté.
+- **Confidentialité et bornes** : toute clé correspondant à `motDePasse`, `password`, `token`, `accessToken`, `refreshToken`, `secret`, `jwtSecret`, `Authorization`, `Cookie`, `apiKey` (insensible à la casse, aux `_`, `-`, `.` et espaces) est remplacée par `"[REDACTED]"` à toute profondeur. Chaînes limitées à 500 caractères, profondeur à 5 niveaux, objets à 50 clés, tableaux à 50 éléments, JSON total borné à 16 Ko ; références circulaires, `Date`, `bigint`, `Buffer` et `NaN` gérés sans erreur.
+- **Fiabilité non bloquante** : l'écriture est attendue avant l'envoi de la réponse HTTP (pour qu'un test ou client puisse lire l'audit juste après le succès), mais toute erreur de persistance de l'audit est capturée et journalisée en `warn` — **elle ne fait jamais échouer ni modifier la réponse métier**.
+
+### Consultation et sécurisation du journal
+
+- **Réservé au rôle `DIRECTEUR`** (`@Roles(RoleUtilisateur.DIRECTEUR)` au niveau du contrôleur) : `401` sans jeton valide, `403` pour tout autre rôle.
+- **Isolation par établissement** : `AuditLog` n'a pas de colonne `etablissementId` ; le filtrage passe par la relation `utilisateur: { is: { etablissementId } }`.
+  - `GET /audit-log` ne renvoie que les entrées des utilisateurs de l'établissement du directeur (tri `dateAction` décroissant, 500 entrées max).
+  - Filtres optionnels : `action` et `entite` (recherche partielle insensible à la casse), `utilisateurId` (UUID validé), `dateDebut` et `dateFin` (dates ISO 8601 validées, période cohérente sinon `400`).
+  - `GET /audit-log/:id` renvoie `400` si l'UUID est invalide et `404` si l'entrée n'existe pas ou appartient à un utilisateur d'un autre établissement (ou est orpheline sans utilisateur).
+- **Immuabilité** : les méthodes `PATCH` et `DELETE` sur `/audit-log/:id` ont été supprimées (elles renvoient `404`) ainsi que `AuditLogService.update`/`remove` et `UpdateAuditLogDto`. Une entrée d'audit ne peut plus être modifiée ni effacée via l'API.
+- **Données utilisateur sûres** : la relation `utilisateur` est systématiquement incluse via une projection limitée à `id, nom, prenom, email, role, etablissementId` — le mot de passe haché n'est **jamais** renvoyé.
+- `POST /audit-log` (création manuelle d'une note d'audit par le directeur) force `utilisateurId` à l'utilisateur connecté et `ipAdresse` à l'IP de la requête, masque également les secrets des valeurs fournies et n'est pas dupliqué par l'intercepteur.
 
 ## Principaux endpoints de l'API
 
