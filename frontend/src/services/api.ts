@@ -75,6 +75,52 @@ export async function upload<TResponse>(endpoint: string, formData: FormData): P
   return (await lireJsonOuNull<TResponse>(res)) as TResponse;
 }
 
+/** Extrait le nom de fichier d'un en-tête `Content-Disposition` (`filename="..."` ou `filename*=UTF-8''...`). */
+export function extraireNomFichierContentDisposition(
+  entete: string | null
+): string | null {
+  if (!entete) return null;
+
+  const matchEncode = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(entete);
+  if (matchEncode) {
+    const brut = matchEncode[1].trim().replace(/^"|"$/g, "");
+    try {
+      return decodeURIComponent(brut);
+    } catch {
+      return brut;
+    }
+  }
+
+  const matchSimple = /filename\s*=\s*"?([^";]+)"?/i.exec(entete);
+  return matchSimple ? matchSimple[1].trim() : null;
+}
+
+/** Télécharge un fichier binaire/texte protégé par JWT Bearer (ex. export CSV) avec son nom de fichier. */
+export async function telechargerFichier(
+  endpoint: string,
+  nomFichierParDefaut = "export.csv"
+): Promise<{ blob: Blob; nomFichier: string }> {
+  const token = localStorage.getItem("token");
+  if (!token) throw new Error("Authentification requise. Veuillez vous connecter.");
+
+  const res = await fetchEnFrancais(`${API_URL}${endpoint}`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!res.ok) {
+    if (res.status === 401) localStorage.removeItem("token");
+    throw await erreurDepuisReponseHttp(res);
+  }
+
+  const blob = await res.blob();
+  const nomFichier =
+    extraireNomFichierContentDisposition(res.headers.get("Content-Disposition")) ??
+    nomFichierParDefaut;
+
+  return { blob, nomFichier };
+}
+
 export async function del<TResponse>(endpoint: string, requiresAuth: boolean = true): Promise<TResponse> {
   const headers: HeadersInit = {};
   if (requiresAuth) {
