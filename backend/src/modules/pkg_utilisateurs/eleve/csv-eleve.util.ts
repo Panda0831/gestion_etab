@@ -26,7 +26,7 @@ export interface ElevePourExportCsv {
   classeId?: string | null;
   dateNaissance?: Date | null;
   lieuNaissance?: string | null;
-  sexe?: Sexe | string | null;
+  sexe?: string | null;
   statutInscription: string;
   utilisateur: {
     nom: string;
