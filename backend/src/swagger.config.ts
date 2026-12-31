@@ -60,6 +60,7 @@ export function buildSwaggerConfig() {
         '`POST /eleve` (public) crée un dossier rattaché à un compte `ELEVE` sans dossier existant (`404`/`400`/`409` sinon) avec le statut `EN_ATTENTE` forcé et un matricule automatique `MAT-<année>-<séquence>` attribué en transaction verrouillée (`pg_advisory_xact_lock`) : les champs `matricule` et `statutInscription` envoyés sont ignorés.',
         '`POST /eleve/:id/valider` et `POST /eleve/:id/refuser` (`DIRECTEUR`/`SECRETAIRE`) traitent uniquement les demandes `EN_ATTENTE` de son établissement : la validation exige une `classeId` du même établissement et garantit le matricule (remplace l’ancien `3350` si présent), le refus exige un `motif` non vide et enregistre `statutInscription = NON_INSCRIT` + `motifRefus`.',
         'Les routes `/eleve` (liste, détail, recherche par utilisateur, modification) sont scopées à l’établissement du jeton et n’exposent jamais `motDePasse` ; `PATCH /eleve/:id` (`DIRECTEUR`/`SECRETAIRE`) ne modifie que `classeId`, `dateNaissance`, `lieuNaissance` et `sexe`.',
+        '`GET /eleve/export/csv` et `POST /eleve/import/csv` (`DIRECTEUR`/`SECRETAIRE`) assurent l’export et l’import CSV UTF-8 des élèves de l’établissement du jeton (filtre `classeId` validé `400`/`404`, BOM, anti-formule à l’export ; champ multipart `file` de 2 Mo max et 1000 lignes max à l’import, transactions indépendantes par ligne, matricule automatique et statut `INSCRIT`/`EN_ATTENTE` forcés, erreurs détaillées par numéro de ligne physique).',
         '',
         '## Temps réel',
         'La messagerie instantanée utilise **Socket.io** sur le namespace `/messagerie` (hors REST).',
@@ -95,7 +96,7 @@ export function buildSwaggerConfig() {
     )
     .addTag(
       'Élèves',
-      'Inscriptions, admissions, dossiers élèves et suivi parent',
+      'Inscriptions, admissions, dossiers élèves, import/export CSV et suivi parent',
     )
     .addTag('Parents', 'Profils des parents d’élèves')
     .addTag('Pointage', 'Présences et absences des enseignants')
