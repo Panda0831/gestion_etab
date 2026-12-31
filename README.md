@@ -291,6 +291,28 @@ Le scoping métier repose sur `@CurrentUser().etablissementId` : chaque utilisat
   - Toutes les réponses incluant `utilisateur` (et le parent dans `admissions`) utilisent une sélection explicite **sans `motDePasse`**.
 - **Interface** : dans `DirectorDashboard` (onglet « Inscriptions & Admissions »), le refus passe par un champ « Motif du refus » obligatoire (plus de `window.prompt` facultatif) appelant `/refuser`, le matricule est affiché dans les détails et confirmé à la validation. Dans `/eleves` (`ListEleve.tsx`), le bouton « Valider Inscription » n'apparaît que pour `DIRECTEUR`/`SECRETAIRE` sur les dossiers `EN_ATTENTE` et appelle `POST /eleve/:id/valider` (avec un message guidant vers l'onglet Inscriptions si aucune classe n'est affectée), le filtre de statut `NON_INSCRIT` est corrigé et le motif de refus s'affiche.
 
+### Import / export CSV des élèves
+
+Les rôles `DIRECTEUR` et `SECRETAIRE` disposent de deux routes dédiées, strictement limitées à l'établissement du jeton (`user.etablissementId`) et documentées dans Swagger :
+
+- **Export (`GET /eleve/export/csv`, `DIRECTEUR` / `SECRETAIRE`)** :
+  - Paramètre de requête facultatif `classeId` : si fourni, il doit être un UUID (`400` sinon) correspondant à une classe de l'établissement du jeton (`404` sinon, y compris pour une classe d'un autre établissement).
+  - Réponse `200` en `text/csv; charset=utf-8` avec en-tête `Content-Disposition: attachment; filename="eleves-tous.csv"` (ou `eleves-<nom-classe-assaini>.csv`), **BOM UTF-8** (compatible Excel) et séparateur `;` (retours `CRLF`).
+  - Colonnes exportées : `matricule;nom;prenom;email;dateNaissance;lieuNaissance;sexe;telephone;classeId;classe;statutInscription`. Le mot de passe n'est jamais exporté.
+  - **Protection anti-injection de formule tableur** : toute valeur commençant (après espaces initiaux) par `=`, `+`, `-` ou `@` est préfixée d'une apostrophe `'`. Les valeurs contenant `;`, `"` ou un retour à la ligne sont entre guillemets doubles (`""` pour échapper un guillemet).
+- **Import (`POST /eleve/import/csv`, `DIRECTEUR` / `SECRETAIRE`, réponse `200`)** :
+  - Requête `multipart/form-data` avec un seul champ fichier obligatoire nommé **`file`** (extension `.csv` ou type MIME CSV accepté, **2 Mo maximum** — au-delà `413` de Multer, sinon `400` —, **1000 lignes de données maximum**).
+  - Séparateur détecté automatiquement (`;` ou `,`), encodage UTF-8 (avec ou sans BOM), guillemets CSV et retours à la ligne à l'intérieur des champs entre guillemets gérés.
+  - En-têtes de colonnes insensibles à la casse et aux accents/traits d'union, avec alias courants (`mail`/`courriel` pour `email`, `date de naissance`/`naissance`, `lieu de naissance`, `genre`, `tel`, `nom classe`/`libelle classe`, etc.). Colonnes obligatoires : `nom`, `prenom`, `email` (sinon `400` global sans rien écrire).
+  - Colonnes facultatives : `dateNaissance` (`AAAA-MM-JJ` ou `JJ/MM/AAAA`, date réellement valide vérifiée, ex. `31/02` rejeté), `lieuNaissance`, `sexe` (`M` ou `F`, `Masculin`/`Féminin` acceptés), `telephone` (max 20 caractères), et affectation de classe par `classeId` (UUID d'une classe de l'établissement) **ou** `classe` (nom exact de la classe dans l'établissement, insensible à la casse).
+  - **Priorité de `?classeId=`** : si le paramètre de requête `classeId` est fourni (`400` si non UUID, `404` si classe hors établissement), il s'applique à **toutes** les lignes et prime sur les colonnes `classeId`/`classe` du fichier. Sans classe (ni query ni colonne valide), l'élève est créé sans classe avec le statut `EN_ATTENTE` ; avec classe, il est directement `INSCRIT`.
+  - **Sécurité métier** : les colonnes `matricule` et `statutInscription` du CSV sont **volontairement ignorées** — le matricule est attribué automatiquement via la séquence verrouillée `MAT-<année>-<séquence>` et le statut est déduit de l'affectation à une classe.
+  - **Atomicité par ligne et erreurs détaillées** : chaque ligne valide est exécutée dans sa propre transaction `$transaction` (création du compte `Utilisateur` `ELEVE` actif + du dossier `Eleve`). Un mot de passe initial aléatoire fort est généré et stocké uniquement sous forme de hash `bcrypt` (jamais renvoyé dans la réponse). Le doublon d'email est contrôlé en **insensible à la casse** dans l'établissement (un compte d'un autre rôle — parent, enseignant… — avec le même email bloque aussi la création pour éviter les collisions).
+  - Réponse `200` : `{ "importes": <nombre>, "erreurs": [{ "ligne": <numéro physique 1-based dans le CSV>, "message": "<raison en français>" }] }`. Une ligne en échec (doublon, date invalide, classe inconnue, violation d'unicité `P2002`, etc.) est annulée sans bloquer les lignes suivantes ni laisser de compte orphelin ; aucune erreur technique Prisma brute n'est renvoyée. Tous les imports réussis (`2xx`) sont tracés dans le journal d'audit.
+- **Interface (`/eleves`, `ListEleve.tsx`)** :
+  - Pour `DIRECTEUR` et `SECRETAIRE`, une barre d'actions propose **« Exporter CSV »** (respecte le filtre de classe actif `classeFilter` ; téléchargement navigateur via `telechargerFichier` qui joint le jeton Bearer et reprend le nom du serveur dans `Content-Disposition`) et **« Importer CSV »** (sélection d'un fichier `.csv` + classe de destination facultative via `upload` avec `FormData` clé `file`).
+  - Le bilan affiche le nombre d'élèves importés et la liste des erreurs par ligne (`Ligne X : message`) ; la liste des élèves se recharge automatiquement après un import ayant créé au moins un élève.
+
 ## Gestion des erreurs
 
 Toutes les erreurs HTTP de l'API (routes REST) passent par un filtre global enregistré via `APP_FILTER` (`GlobalHttpExceptionFilter` dans `backend/src/common/filters/http-exception.filter.ts`). Elles respectent le schéma OpenAPI `ApiErrorResponseDto` avec **exactement 5 champs** :
@@ -392,7 +414,7 @@ Documentation interactive complète : **`/api`** (Swagger UI). Pour tester une r
 | Domaine | Préfixes / exemples d'endpoints |
 | --- | --- |
 | Authentification | `POST /auth/login`, `POST /auth/register`, `POST /auth/token`, `POST /auth/mot-de-passe-oublie`, `POST /auth/reinitialiser-mot-de-passe` (publics), `GET /auth/profile`, `PATCH /auth/profile`, `PATCH /auth/password` |
-| Utilisateurs & profils | `/utilisateur` (protégé, scopé établissement, dont `PATCH /utilisateur/:id/statut`), `/eleve` (inscription publique à matricule auto, `POST /eleve/:id/valider`, `POST /eleve/:id/refuser`), `/parent`, `/pointage` (présences) |
+| Utilisateurs & profils | `/utilisateur` (protégé, scopé établissement, dont `PATCH /utilisateur/:id/statut`), `/eleve` (inscription publique à matricule auto, `POST /eleve/:id/valider`, `POST /eleve/:id/refuser`, `GET /eleve/export/csv` et `POST /eleve/import/csv` pour `DIRECTEUR`/`SECRETAIRE`), `/parent`, `/pointage` (présences) |
 | Structure scolaire | `/etablissement`, `/niveau`, `/classe`, `/matiere`, `/professeur-matiere`, `/emploi-du-temps` |
 | Pédagogie & évaluations | `/cours`, `/cours-media` (upload MinIO), `/evaluation`, `/note`, `/parametre-notation`, `/bulletin`, `/bulletin-detail` |
 | Finance & paiements | `/transaction-financiere`, `/api-mvola`, `/api-orange-money` |
