@@ -1,10 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, RoleUtilisateur, StatutInscription } from '@prisma/client';
+import { isUUID } from 'class-validator';
+import * as bcrypt from 'bcryptjs';
+import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { CreateEleveDto } from './dto/create-eleve.dto';
@@ -13,6 +17,36 @@ import {
   allouerMatriculeDansTransaction,
   estMatriculeAAttribuer,
 } from './eleve-matricule.util';
+import {
+  TAILLE_MAX_FICHIER_CSV,
+  analyserCsvEleves,
+  construireNomFichierCsv,
+  genererCsvEleves,
+  validerLigneImportCsv,
+} from './csv-eleve.util';
+
+const TYPES_MIME_CSV_ACCEPTES = new Set([
+  'text/csv',
+  'application/csv',
+  'application/vnd.ms-excel',
+  'text/plain',
+  'application/octet-stream',
+]);
+
+export interface ErreurLigneImportCsv {
+  ligne: number;
+  message: string;
+}
+
+export interface ImportCsvResultat {
+  importes: number;
+  erreurs: ErreurLigneImportCsv[];
+}
+
+export interface ExportCsvResultat {
+  contenu: string;
+  nomFichier: string;
+}
 
 /** Sélection publique d'un utilisateur : exclut explicitement le hash `motDePasse`. */
 export const SELECT_UTILISATEUR_SANS_MDP = {
@@ -370,6 +404,265 @@ export class EleveService {
         message: 'La demande d’inscription a été refusée',
       };
     });
+  }
+
+  /**
+   * Exporte les élèves de l'établissement du jeton (tous ou filtrés par `classeId`) au format CSV UTF-8.
+   * Réservé aux rôles `DIRECTEUR` et `SECRETAIRE` au niveau du contrôleur.
+   */
+  async exportCsv(
+    user: JwtPayload,
+    classeId?: string,
+  ): Promise<ExportCsvResultat> {
+    const etablissementId = user.etablissementId;
+    let classeFiltre: { id: string; nom: string } | null = null;
+
+    if (classeId !== undefined && classeId.trim() !== '') {
+      classeFiltre = await this.verifierClasseDansEtablissement(
+        classeId.trim(),
+        etablissementId,
+      );
+    }
+
+    const eleves = await this.prisma.eleve.findMany({
+      where: {
+        utilisateur: { etablissementId },
+        ...(classeFiltre ? { classeId: classeFiltre.id } : {}),
+      },
+      include: {
+        utilisateur: {
+          select: {
+            nom: true,
+            prenom: true,
+            email: true,
+            telephone: true,
+          },
+        },
+        classe: { select: { id: true, nom: true } },
+      },
+      orderBy: [{ classe: { nom: 'asc' } }, { utilisateur: { nom: 'asc' } }],
+    });
+
+    return {
+      contenu: genererCsvEleves(eleves),
+      nomFichier: construireNomFichierCsv(classeFiltre?.nom),
+    };
+  }
+
+  /**
+   * Importe un fichier CSV d'élèves dans l'établissement du jeton.
+   * - `classeIdParam` (query), s'il est fourni, prime sur les colonnes `classeId`/`classe` du CSV.
+   * - Chaque ligne est traitée dans sa propre transaction : une ligne en échec est annulée
+   *   sans bloquer l'import des lignes suivantes.
+   * - `matricule` (alloué automatiquement) et `statutInscription` du CSV sont ignorés.
+   */
+  async importCsv(
+    fichier: Express.Multer.File | undefined,
+    user: JwtPayload,
+    classeIdParam?: string,
+  ): Promise<ImportCsvResultat> {
+    const buffer = this.validerFichierCsv(fichier);
+    const etablissementId = user.etablissementId;
+
+    let classeParam: { id: string; nom: string } | null = null;
+    if (classeIdParam !== undefined && classeIdParam.trim() !== '') {
+      classeParam = await this.verifierClasseDansEtablissement(
+        classeIdParam.trim(),
+        etablissementId,
+      );
+    }
+
+    const lignes = analyserCsvEleves(buffer.toString('utf8'));
+
+    const classesDisponibles = classeParam
+      ? []
+      : await this.prisma.classe.findMany({
+          where: { niveau: { etablissementId } },
+          select: { id: true, nom: true },
+        });
+
+    const resultat: ImportCsvResultat = { importes: 0, erreurs: [] };
+
+    for (const { ligne, valeurs } of lignes) {
+      try {
+        const donnees = validerLigneImportCsv(valeurs);
+        const classeIdCible = this.resoudreClasseLigne(
+          donnees,
+          classesDisponibles,
+          classeParam,
+        );
+
+        const motDePasseAleatoire = randomBytes(12).toString('hex');
+        const motDePasseHash = await bcrypt.hash(motDePasseAleatoire, 10);
+
+        await this.prisma.$transaction(async (tx) => {
+          const doublon = await tx.utilisateur.findFirst({
+            where: {
+              etablissementId,
+              email: { equals: donnees.email, mode: 'insensitive' },
+            },
+            select: { id: true },
+          });
+          if (doublon) {
+            throw new ConflictException(
+              `Un compte existe déjà avec l’email « ${donnees.email} » dans cet établissement`,
+            );
+          }
+
+          const matricule = await allouerMatriculeDansTransaction(
+            tx,
+            etablissementId,
+          );
+
+          const compte = await tx.utilisateur.create({
+            data: {
+              etablissementId,
+              nom: donnees.nom,
+              prenom: donnees.prenom,
+              email: donnees.email,
+              telephone: donnees.telephone ?? null,
+              motDePasse: motDePasseHash,
+              role: RoleUtilisateur.ELEVE,
+              actif: true,
+            },
+            select: { id: true },
+          });
+
+          await tx.eleve.create({
+            data: {
+              utilisateurId: compte.id,
+              matricule,
+              classeId: classeIdCible,
+              dateNaissance: donnees.dateNaissanceIso
+                ? new Date(donnees.dateNaissanceIso)
+                : null,
+              lieuNaissance: donnees.lieuNaissance ?? null,
+              sexe: donnees.sexe ?? null,
+              statutInscription: classeIdCible
+                ? StatutInscription.INSCRIT
+                : StatutInscription.EN_ATTENTE,
+            },
+            select: { id: true },
+          });
+        });
+
+        resultat.importes += 1;
+      } catch (err: unknown) {
+        resultat.erreurs.push({
+          ligne,
+          message: this.extraireMessageErreurLigne(err),
+        });
+      }
+    }
+
+    return resultat;
+  }
+
+  private async verifierClasseDansEtablissement(
+    classeId: string,
+    etablissementId: string,
+  ): Promise<{ id: string; nom: string }> {
+    if (!isUUID(classeId)) {
+      throw new BadRequestException(
+        'L’identifiant de classe (classeId) n’est pas un UUID valide',
+      );
+    }
+    const classe = await this.prisma.classe.findUnique({
+      where: { id: classeId },
+      select: {
+        id: true,
+        nom: true,
+        niveau: { select: { etablissementId: true } },
+      },
+    });
+    if (!classe || classe.niveau?.etablissementId !== etablissementId) {
+      throw new NotFoundException('Classe introuvable dans cet établissement');
+    }
+    return { id: classe.id, nom: classe.nom };
+  }
+
+  private validerFichierCsv(fichier?: Express.Multer.File): Buffer {
+    if (!fichier || !fichier.buffer || fichier.buffer.length === 0) {
+      throw new BadRequestException('Le fichier CSV est manquant ou vide');
+    }
+    if (fichier.buffer.length > TAILLE_MAX_FICHIER_CSV) {
+      throw new BadRequestException(
+        'Le fichier CSV dépasse la taille maximale autorisée de 2 Mo',
+      );
+    }
+
+    const extensionValide = (fichier.originalname ?? '')
+      .toLowerCase()
+      .endsWith('.csv');
+    const typeMime = (fichier.mimetype ?? '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    if (!extensionValide && !TYPES_MIME_CSV_ACCEPTES.has(typeMime)) {
+      throw new BadRequestException(
+        'Le fichier importé doit être un fichier CSV (.csv)',
+      );
+    }
+
+    return fichier.buffer;
+  }
+
+  private resoudreClasseLigne(
+    donnees: { classeId?: string; classeNom?: string },
+    classesDisponibles: Array<{ id: string; nom: string }>,
+    classeParam: { id: string; nom: string } | null,
+  ): string | null {
+    if (classeParam) {
+      return classeParam.id;
+    }
+    if (donnees.classeId) {
+      const cible = donnees.classeId.toLowerCase();
+      const trouvee = classesDisponibles.find(
+        (c) => c.id.toLowerCase() === cible,
+      );
+      if (!trouvee) {
+        throw new BadRequestException(
+          'La classe indiquée (classeId) est introuvable dans cet établissement',
+        );
+      }
+      return trouvee.id;
+    }
+    if (donnees.classeNom) {
+      const nomRecherche = donnees.classeNom.toLowerCase();
+      const trouvee = classesDisponibles.find(
+        (c) => c.nom.trim().toLowerCase() === nomRecherche,
+      );
+      if (!trouvee) {
+        throw new BadRequestException(
+          `La classe « ${donnees.classeNom} » est introuvable dans cet établissement`,
+        );
+      }
+      return trouvee.id;
+    }
+    return null;
+  }
+
+  private extraireMessageErreurLigne(err: unknown): string {
+    if (err instanceof HttpException) {
+      const reponse = err.getResponse();
+      if (
+        typeof reponse === 'object' &&
+        reponse !== null &&
+        'message' in reponse
+      ) {
+        const message = (reponse as { message: unknown }).message;
+        if (typeof message === 'string') return message;
+        if (Array.isArray(message)) return message.join(' ; ');
+      }
+      if (typeof err.message === 'string') return err.message;
+    }
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      err.code === 'P2002'
+    ) {
+      return 'Conflit d’unicité : un compte avec cet email ou ce matricule existe déjà';
+    }
+    return 'L’import de cette ligne a échoué en raison d’une erreur interne';
   }
 
   async findOne(id: string, etablissementId?: string) {
