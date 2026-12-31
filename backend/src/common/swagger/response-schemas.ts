@@ -127,6 +127,37 @@ export class ElevePaginationDto {
   totalPages: number;
 }
 
+export class ErreurLigneImportDto {
+  @ApiProperty({
+    example: 4,
+    description: 'Numéro de la ligne physique dans le fichier CSV (1-based)',
+  })
+  ligne: number;
+
+  @ApiProperty({
+    example:
+      'Un compte existe déjà avec l’email « alice@ecole.mg » dans cet établissement',
+    description:
+      'Message d’erreur en français expliquant pourquoi la ligne a été rejetée',
+  })
+  message: string;
+}
+
+export class ImportCsvResultatDto {
+  @ApiProperty({
+    example: 12,
+    description: 'Nombre de lignes effectivement importées (committées)',
+  })
+  importes: number;
+
+  @ApiProperty({
+    type: () => [ErreurLigneImportDto],
+    description:
+      'Détail des lignes rejetées (les autres lignes sont tout de même importées)',
+  })
+  erreurs: ErreurLigneImportDto[];
+}
+
 export class NoteReponseDto {
   @ApiProperty({ example: EXEMPLE_UUID, format: 'uuid' })
   id: string;
@@ -180,7 +211,10 @@ export class EvaluationReponseDto {
   @ApiProperty({ enum: TypeEvaluation, example: TypeEvaluation.CONTROLE })
   type: TypeEvaluation;
 
-  @ApiProperty({ example: '2.00', description: 'Coefficient (Decimal en chaîne)' })
+  @ApiProperty({
+    example: '2.00',
+    description: 'Coefficient (Decimal en chaîne)',
+  })
   coefficient: string;
 
   @ApiProperty({ enum: Periode, example: Periode.TRIMESTRE })
@@ -301,8 +335,7 @@ export class CoursMediaReponseDto {
   type: TypeMedia;
 
   @ApiProperty({
-    example:
-      'http://localhost:9000/cours/cours/3fa85f64/chapitre-3.pdf',
+    example: 'http://localhost:9000/cours/cours/3fa85f64/chapitre-3.pdf',
   })
   url: string;
 
