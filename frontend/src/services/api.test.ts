@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { del, extraireNomFichierContentDisposition, get, patch, post, telechargerFichier, upload } from "./api";
 import { connectMessagerieSocket } from "./socket";
-import { jsonResponse, mockFetch } from "../test/fixtures";
+import { jsonResponse } from "../test/fixtures";
 
 vi.mock("socket.io-client", () => ({
   io: vi.fn(() => ({ id: "socket-1" })),
