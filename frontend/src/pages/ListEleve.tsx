@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { get, post } from "../services/api";
+import { get, post, telechargerFichier, upload } from "../services/api";
 import { Eleve } from "../types/auth";
 import AlertBanner from "../components/ui/AlertBanner";
 import { PaginatedResponse } from "../types/type";
@@ -37,6 +37,16 @@ const statutLabels: Record<string, string> = {
 
 const LIMIT = 6;
 
+interface ErreurLigneImport {
+  ligne: number;
+  message: string;
+}
+
+interface ResultatImportCsv {
+  importes: number;
+  erreurs: ErreurLigneImport[];
+}
+
 function ListeEleves() {
   const [eleves, setEleves] = useState<Eleve[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,6 +66,14 @@ function ListeEleves() {
   const [actionError, setActionError] = useState("");
   const [actionSuccess, setActionSuccess] = useState("");
   const [validationEnCours, setValidationEnCours] = useState<string | null>(null);
+
+  const [exportEnCours, setExportEnCours] = useState(false);
+  const [importEnCours, setImportEnCours] = useState(false);
+  const [fichierCsv, setFichierCsv] = useState<File | null>(null);
+  const [classeImportId, setClasseImportId] = useState("");
+  const [resultatImport, setResultatImport] = useState<ResultatImportCsv | null>(null);
+  const [compteurRafraichissement, setCompteurRafraichissement] = useState(0);
+  const inputFichierRef = useRef<HTMLInputElement | null>(null);
 
   const peutValider = roleCourant === "DIRECTEUR" || roleCourant === "SECRETAIRE";
 
@@ -120,7 +138,7 @@ function ListeEleves() {
       }
     };
     fetchEleves();
-  }, [page, search, classeFilter, statutFilter]);
+  }, [page, search, classeFilter, statutFilter, compteurRafraichissement]);
 
   const formatDate = (dateStr: string | null | undefined) =>
     dateStr
@@ -180,6 +198,70 @@ function ListeEleves() {
       );
     } finally {
       setValidationEnCours(null);
+    }
+  };
+
+  const handleExporterCsv = async () => {
+    setActionError("");
+    setActionSuccess("");
+    setExportEnCours(true);
+    try {
+      const endpoint = classeFilter
+        ? `/eleve/export/csv?classeId=${encodeURIComponent(classeFilter)}`
+        : "/eleve/export/csv";
+      const { blob, nomFichier } = await telechargerFichier(endpoint, "eleves-tous.csv");
+      const urlObjet = URL.createObjectURL(blob);
+      const lien = document.createElement("a");
+      lien.href = urlObjet;
+      lien.download = nomFichier;
+      document.body.appendChild(lien);
+      lien.click();
+      document.body.removeChild(lien);
+      URL.revokeObjectURL(urlObjet);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Impossible d'exporter la liste des élèves."
+      );
+    } finally {
+      setExportEnCours(false);
+    }
+  };
+
+  const handleImporterCsv = async () => {
+    setActionError("");
+    setActionSuccess("");
+    setResultatImport(null);
+
+    if (!fichierCsv) {
+      setActionError("Veuillez sélectionner un fichier CSV à importer.");
+      return;
+    }
+
+    setImportEnCours(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", fichierCsv);
+      const endpoint = classeImportId
+        ? `/eleve/import/csv?classeId=${encodeURIComponent(classeImportId)}`
+        : "/eleve/import/csv";
+      const res = await upload<ResultatImportCsv>(endpoint, formData);
+      const resultat: ResultatImportCsv = {
+        importes: typeof res?.importes === "number" ? res.importes : 0,
+        erreurs: Array.isArray(res?.erreurs) ? res.erreurs : [],
+      };
+      setResultatImport(resultat);
+      if (resultat.importes > 0) {
+        setPage(1);
+        setCompteurRafraichissement((c) => c + 1);
+      }
+      setFichierCsv(null);
+      if (inputFichierRef.current) inputFichierRef.current.value = "";
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Impossible d'importer le fichier CSV."
+      );
+    } finally {
+      setImportEnCours(false);
     }
   };
 
@@ -266,8 +348,79 @@ function ListeEleves() {
           </select>
         </div>
 
+        {peutValider && (
+          <div
+            className="eleves-csv-actions"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: "12px",
+              marginBottom: "16px",
+            }}
+          >
+            <button
+              type="button"
+              className="btn-search"
+              onClick={handleExporterCsv}
+              disabled={exportEnCours}
+            >
+              {exportEnCours ? "Export en cours…" : "Exporter CSV"}
+            </button>
+
+            <input
+              ref={inputFichierRef}
+              type="file"
+              accept=".csv,text/csv"
+              aria-label="Fichier CSV à importer"
+              onChange={(e) => setFichierCsv(e.target.files?.[0] ?? null)}
+            />
+
+            <select
+              aria-label="Classe de destination de l'import"
+              className="eleves-filter-select"
+              value={classeImportId}
+              onChange={(e) => setClasseImportId(e.target.value)}
+            >
+              <option value="">Classe indiquée dans le CSV</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nom}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              className="btn-search"
+              onClick={handleImporterCsv}
+              disabled={importEnCours}
+            >
+              {importEnCours ? "Import en cours…" : "Importer CSV"}
+            </button>
+          </div>
+        )}
+
         {actionError && <AlertBanner type="error" message={actionError} />}
         {actionSuccess && <AlertBanner type="success" message={actionSuccess} />}
+        {resultatImport && resultatImport.importes > 0 && (
+          <AlertBanner
+            type="success"
+            message={`${resultatImport.importes} élève(s) importé(s) avec succès.`}
+          />
+        )}
+        {resultatImport && resultatImport.erreurs.length > 0 && (
+          <div className="alert alert-error" role="alert" style={{ marginBottom: "24px" }}>
+            <strong>
+              {resultatImport.erreurs.length} ligne(s) n&apos;ont pas pu être importées :
+            </strong>
+            <ul style={{ marginTop: "8px", paddingLeft: "20px" }}>
+              {resultatImport.erreurs.map((e) => (
+                <li key={e.ligne}>{`Ligne ${e.ligne} : ${e.message}`}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {loading ? (
           <div className="dash-empty">
