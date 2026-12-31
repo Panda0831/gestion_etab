@@ -23,6 +23,8 @@ describe('EleveController', () => {
     update: jest.fn(),
     remove: jest.fn(),
     findByUserId: jest.fn(),
+    exportCsv: jest.fn(),
+    importCsv: jest.fn(),
   };
 
   let controller: EleveController;
@@ -51,6 +53,8 @@ describe('EleveController', () => {
       'refuserInscription',
       'update',
       'remove',
+      'exportCsv',
+      'importCsv',
     ]) {
       expect(metadataSur(methode, ROLES_KEY)).toEqual(admins);
       expect(metadataSur(methode, IS_PUBLIC_KEY)).toBeUndefined();
@@ -105,5 +109,66 @@ describe('EleveController', () => {
 
     controller.remove('e1', user);
     expect(serviceMock.remove).toHaveBeenCalledWith('e1', 'etab-1');
+  });
+  it('exportCsv fixe les en-têtes CSV et transmet le classeId au service', async () => {
+    const exportCsvMock = jest.fn().mockResolvedValue({
+      contenu: '\uFEFFmatricule;nom\r\nMAT-2026-00001;Rakoto\r\n',
+      nomFichier: 'eleves-6eme-a.csv',
+    });
+    serviceMock.exportCsv = exportCsvMock;
+    const setHeader = jest.fn();
+    const send = jest.fn();
+    const res = { setHeader, send } as unknown as Parameters<
+      EleveController['exportCsv']
+    >[1];
+
+    await controller.exportCsv(
+      user,
+      res,
+      '7b9e8d21-4c3a-4f1e-9d2b-8a1f6e5c4d3b',
+    );
+
+    expect(exportCsvMock).toHaveBeenCalledWith(
+      user,
+      '7b9e8d21-4c3a-4f1e-9d2b-8a1f6e5c4d3b',
+    );
+    expect(setHeader).toHaveBeenCalledWith(
+      'Content-Type',
+      'text/csv; charset=utf-8',
+    );
+    expect(setHeader).toHaveBeenCalledWith(
+      'Content-Disposition',
+      'attachment; filename="eleves-6eme-a.csv"',
+    );
+    expect(send).toHaveBeenCalledWith(expect.stringContaining('matricule;nom'));
+  });
+
+  it('importCsv transmet le fichier Multer, le jeton et le classeId au service', async () => {
+    const importCsvMock = jest.fn().mockResolvedValue({
+      importes: 1,
+      erreurs: [{ ligne: 3, message: 'Email invalide' }],
+    });
+    serviceMock.importCsv = importCsvMock;
+    const fichier = {
+      originalname: 'eleves.csv',
+      mimetype: 'text/csv',
+      buffer: Buffer.from('nom;prenom;email\n'),
+    } as unknown as Express.Multer.File;
+
+    const res = controller.importCsv(
+      fichier,
+      user,
+      '7b9e8d21-4c3a-4f1e-9d2b-8a1f6e5c4d3b',
+    );
+
+    expect(importCsvMock).toHaveBeenCalledWith(
+      fichier,
+      user,
+      '7b9e8d21-4c3a-4f1e-9d2b-8a1f6e5c4d3b',
+    );
+    await expect(res).resolves.toEqual({
+      importes: 1,
+      erreurs: [{ ligne: 3, message: 'Email invalide' }],
+    });
   });
 });
