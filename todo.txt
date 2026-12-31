@@ -63,7 +63,7 @@ Légende :
 [ ] Notification de l'état d'avancement aux parents/élèves
 [x] Écran "inscriptions" branché sur /eleve/admissions et /eleve/:id/valider
 [x] Refus motivé d'une demande + archive des dossiers traités (motifRefus)
-[ ] Import/export des listes d'élèves par classe (CSV)
+[x] Import/export des listes d'élèves par classe (CSV)
 
 --- Étape 6 : Paramètres de l'Établissement & Tarification ------------------
 [x] Formulaire de modification des infos de l'établissement (PATCH /etablissement/:id)
