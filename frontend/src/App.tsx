@@ -26,6 +26,7 @@ import Messagerie from "./pages/messagerie/Messagerie";
 import MonProfil from "./pages/profil/MonProfil";
 import MotDePasseOublie from "./pages/auth/MotDePasseOublie";
 import ReinitialiserMotDePasse from "./pages/auth/ReinitialiserMotDePasse";
+import Pointage from "./pages/pointage/Pointage";
 
 
 const API_URL = "http://localhost:3000";
@@ -39,7 +40,7 @@ interface AnimatedRoutesProps {
 
 // Composant interne pour pouvoir utiliser useLocation
 // (obligatoire d'être A L'INTERIEUR du BrowserRouter)
-function AnimatedRoutes({
+export function AnimatedRoutes({
   user,
   onLoginSuccess,
   onLogout,
@@ -192,6 +193,19 @@ function AnimatedRoutes({
           element={
             user ? (
               <MonProfil user={user} onProfileUpdated={onProfileUpdated} />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
+        />
+        <Route
+          path="/pointage"
+          element={
+            user &&
+            (user.role === "PROFESSEUR" ||
+              user.role === "SECRETAIRE" ||
+              user.role === "DIRECTEUR") ? (
+              <Pointage user={user} />
             ) : (
               <Navigate to="/" replace />
             )

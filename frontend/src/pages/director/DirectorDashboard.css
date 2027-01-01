@@ -208,6 +208,7 @@
   background: none;
   cursor: pointer;
   text-align: left;
+  text-decoration: none;
   font-size: 13.5px;
   font-weight: 500;
   color: var(--text-2);

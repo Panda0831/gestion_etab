@@ -681,6 +681,11 @@ export default function DirectorDashboard({
               <span>Gestion du personnel</span>
             </button>
 
+            <Link to="/pointage" className="dir-nav-item">
+              <TeacherIcon size={18} className="dir-nav-icon" />
+              <span>Pointage</span>
+            </Link>
+
             <button
               className={`dir-nav-item ${activeMenu === "inscriptions" ? "active" : ""}`}
               onClick={() => handleMenuClick("inscriptions")}

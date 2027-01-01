@@ -219,4 +219,24 @@ describe("DirectorDashboard — onglet Inscriptions & Admissions (item 7)", () =
       await screen.findByText(/Matricule : MAT-2026-00030/),
     ).toBeInTheDocument();
   });
+
+  it("affiche un lien « Pointage » vers /pointage dans la barre latérale du directeur", async () => {
+    render(
+      <MemoryRouter>
+        <DirectorDashboard user={directeur} onLogout={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+    const lien = await screen.findByRole("link", { name: "Pointage" });
+    expect(lien).toHaveAttribute("href", "/pointage");
+    expect(lien).toHaveClass("dir-nav-item");
+
+    const boutonPersonnel = screen.getByRole("button", {
+      name: "Gestion du personnel",
+    });
+    expect(
+      boutonPersonnel.compareDocumentPosition(lien) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });

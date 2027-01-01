@@ -98,6 +98,15 @@ function MessageNavIcon({ active }: { active: boolean }) {
   );
 }
 
+function PointageIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={active ? "var(--primary)" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
+    </svg>
+  );
+}
+
 interface NavLink {
   to: string;
   label: string;
@@ -117,6 +126,7 @@ const navLinks: NavLink[] = [
   { to: "/club", label: "Clubs", icon: (a) => <ClubIcon active={a} /> },
   { to: "/annonces", label: "Annonces", icon: (a) => <BellIcon active={a} /> },
   { to: "/messagerie", label: "Messagerie", icon: (a) => <MessageNavIcon active={a} /> },
+  { to: "/pointage", label: "Pointage", icon: (a) => <PointageIcon active={a} />, roles: ["PROFESSEUR", "SECRETAIRE", "DIRECTEUR"] },
   { to: "/parametres", label: "Paramètres", icon: (a) => <SettingsIcon active={a} />, roles: ["DIRECTEUR"] },
 ];
 
