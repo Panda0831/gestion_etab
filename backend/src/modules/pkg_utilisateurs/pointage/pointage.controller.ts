@@ -7,11 +7,18 @@ import {
   Param,
   Delete,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
 import { StatutPointage } from '@prisma/client';
 import { PointageService } from './pointage.service';
 import { CreatePointageDto } from './dto/create-pointage.dto';
 import { UpdatePointageDto } from './dto/update-pointage.dto';
+import { CurrentUser } from '../../pkg_auth/decorators/current-user.decorator';
+import type { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import {
   ApiCreeGenerique,
   ApiErreursCrud,
@@ -38,19 +45,22 @@ export class PointageController {
   @ApiSecurise()
   @ApiOperation({ summary: 'Enregistrer un pointage de présence' })
   @ApiCreeGenerique('Pointage enregistré', EXEMPLE_POINTAGE)
-  @ApiErreursCrud({ conflict: 'Un pointage existe déjà pour cet enseignant à cette date' })
-  create(@Body() createPointageDto: CreatePointageDto) {
-    return this.pointageService.create(createPointageDto);
+  @ApiErreursCrud({
+    conflict: 'Un pointage existe déjà pour cet enseignant à cette date',
+  })
+  create(
+    @Body() createPointageDto: CreatePointageDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.pointageService.create(createPointageDto, user);
   }
 
   @Get()
   @ApiSecurise()
   @ApiOperation({ summary: 'Lister les pointages' })
-  @ApiOkResponse(
-    ApiObjetGenerique('Liste des pointages', [EXEMPLE_POINTAGE]),
-  )
-  findAll() {
-    return this.pointageService.findAll();
+  @ApiOkResponse(ApiObjetGenerique('Liste des pointages', [EXEMPLE_POINTAGE]))
+  findAll(@CurrentUser() user: JwtPayload) {
+    return this.pointageService.findAll(user);
   }
 
   @Get(':id')
@@ -59,8 +69,8 @@ export class PointageController {
   @ApiParam(EXEMPLE_PARAM_ID)
   @ApiOkResponse(ApiObjetGenerique('Pointage trouvé', EXEMPLE_POINTAGE))
   @ApiErreursCrud({ notFound: 'Pointage introuvable' })
-  findOne(@Param('id') id: string) {
-    return this.pointageService.findOne(id);
+  findOne(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.pointageService.findOne(id, user);
   }
 
   @Patch(':id')
@@ -69,8 +79,12 @@ export class PointageController {
   @ApiParam(EXEMPLE_PARAM_ID)
   @ApiOkResponse(ApiObjetGenerique('Pointage mis à jour', EXEMPLE_POINTAGE))
   @ApiErreursCrud({ notFound: 'Pointage introuvable' })
-  update(@Param('id') id: string, @Body() updatePointageDto: UpdatePointageDto) {
-    return this.pointageService.update(id, updatePointageDto);
+  update(
+    @Param('id') id: string,
+    @Body() updatePointageDto: UpdatePointageDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.pointageService.update(id, updatePointageDto, user);
   }
 
   @Delete(':id')
@@ -79,7 +93,7 @@ export class PointageController {
   @ApiParam(EXEMPLE_PARAM_ID)
   @ApiOkResponse({ description: 'Pointage supprimé' })
   @ApiErreursCrud({ notFound: 'Pointage introuvable' })
-  remove(@Param('id') id: string) {
-    return this.pointageService.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.pointageService.remove(id, user);
   }
 }
