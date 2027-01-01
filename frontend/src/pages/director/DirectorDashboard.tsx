@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { User } from "../../types/auth";
@@ -29,6 +29,15 @@ import {
   LogoutIcon,
 } from "../../components/icons";
 import "./DirectorDashboard.css";
+
+const ROLES_PERSONNEL = new Set(["PROFESSEUR", "SECRETAIRE", "COMPTABLE"]);
+
+function normaliserRecherchePersonnel(valeur: string): string {
+  return valeur
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
 
 interface DirectorDashboardProps {
   user: User | null;
@@ -339,6 +348,7 @@ export default function DirectorDashboard({
         role: "PROFESSEUR",
         telephone: "",
       });
+      reinitialiserFiltresPersonnel();
       setSuccess("Nouveau membre du personnel ajouté avec succès.");
     } catch (err) {
       setError(
@@ -350,6 +360,50 @@ export default function DirectorDashboard({
   };
 
   const [statutLoadingId, setStatutLoadingId] = useState<string | null>(null);
+
+  const [recherchePersonnel, setRecherchePersonnel] = useState("");
+  const [filtreRolePersonnel, setFiltreRolePersonnel] = useState<
+    "TOUS" | "PROFESSEUR" | "SECRETAIRE" | "COMPTABLE"
+  >("TOUS");
+  const [filtreStatutPersonnel, setFiltreStatutPersonnel] = useState<
+    "TOUS" | "ACTIF" | "INACTIF"
+  >("TOUS");
+
+  const membresPersonnel = useMemo(
+    () => staff.filter((m) => ROLES_PERSONNEL.has(String(m.role))),
+    [staff],
+  );
+
+  const membresPersonnelFiltres = useMemo(() => {
+    const recherche = normaliserRecherchePersonnel(recherchePersonnel.trim());
+    return membresPersonnel.filter((m) => {
+      if (filtreRolePersonnel !== "TOUS" && m.role !== filtreRolePersonnel) {
+        return false;
+      }
+      if (filtreStatutPersonnel === "ACTIF" && m.actif === false) return false;
+      if (filtreStatutPersonnel === "INACTIF" && m.actif !== false) return false;
+      if (!recherche) return true;
+      const prenomNom = `${m.prenom ?? ""} ${m.nom ?? ""}`.trim();
+      const contenu = normaliserRecherchePersonnel(
+        [prenomNom, m.nom, m.prenom, m.email, m.telephone]
+          .filter(Boolean)
+          .join(" "),
+      );
+      return contenu.includes(recherche);
+    });
+  }, [membresPersonnel, recherchePersonnel, filtreRolePersonnel, filtreStatutPersonnel]);
+
+  const aDesFiltresPersonnel = Boolean(
+    recherchePersonnel.trim() ||
+      filtreRolePersonnel !== "TOUS" ||
+      filtreStatutPersonnel !== "TOUS",
+  );
+
+  const reinitialiserFiltresPersonnel = () => {
+    setRecherchePersonnel("");
+    setFiltreRolePersonnel("TOUS");
+    setFiltreStatutPersonnel("TOUS");
+  };
 
   const handleToggleStaffStatut = async (member: any) => {
     const nouveauStatut = !member.actif;
@@ -1601,11 +1655,100 @@ export default function DirectorDashboard({
                     </div>
 
                     <div className="panel-card">
-                      <div className="panel-header">
+                      <div className="panel-header staff-panel-header">
                         <h3>Membres du personnel</h3>
+                        <span className="staff-compteur" aria-live="polite">
+                          {membresPersonnelFiltres.length} sur {membresPersonnel.length} membres
+                        </span>
                       </div>
+
+                      <div
+                        className="staff-filtres"
+                        role="search"
+                        aria-label="Recherche et filtres du personnel"
+                      >
+                        <div className="form-field">
+                          <label htmlFor="dir-personnel-recherche">
+                            Rechercher un collaborateur
+                          </label>
+                          <input
+                            id="dir-personnel-recherche"
+                            type="search"
+                            placeholder="Nom, prénom, email, téléphone…"
+                            value={recherchePersonnel}
+                            onChange={(e) => setRecherchePersonnel(e.target.value)}
+                          />
+                        </div>
+                        <div className="form-field">
+                          <label htmlFor="dir-personnel-filtre-role">
+                            Filtrer par rôle
+                          </label>
+                          <select
+                            id="dir-personnel-filtre-role"
+                            value={filtreRolePersonnel}
+                            onChange={(e) =>
+                              setFiltreRolePersonnel(
+                                e.target.value as typeof filtreRolePersonnel,
+                              )
+                            }
+                          >
+                            <option value="TOUS">Tout le personnel</option>
+                            <option value="PROFESSEUR">Professeur</option>
+                            <option value="SECRETAIRE">Secrétaire</option>
+                            <option value="COMPTABLE">Comptable</option>
+                          </select>
+                        </div>
+                        <div className="form-field">
+                          <label htmlFor="dir-personnel-filtre-statut">
+                            Filtrer par statut
+                          </label>
+                          <select
+                            id="dir-personnel-filtre-statut"
+                            value={filtreStatutPersonnel}
+                            onChange={(e) =>
+                              setFiltreStatutPersonnel(
+                                e.target.value as typeof filtreStatutPersonnel,
+                              )
+                            }
+                          >
+                            <option value="TOUS">Tous</option>
+                            <option value="ACTIF">Actifs</option>
+                            <option value="INACTIF">Désactivés</option>
+                          </select>
+                        </div>
+                        {aDesFiltresPersonnel && (
+                          <div className="staff-filtres-actions">
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              onClick={reinitialiserFiltresPersonnel}
+                            >
+                              Réinitialiser les filtres
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {membresPersonnel.length === 0 ? (
+                        <div className="staff-etat-vide">
+                          <span>Aucun membre du personnel enregistré.</span>
+                        </div>
+                      ) : membresPersonnelFiltres.length === 0 ? (
+                        <div className="staff-etat-vide">
+                          <span>
+                            Aucun membre du personnel ne correspond à votre recherche.
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={reinitialiserFiltresPersonnel}
+                          >
+                            Réinitialiser les filtres
+                          </button>
+                        </div>
+                      ) : (
                       <div className="staff-grid-list">
-                        {staff.map((member) => (
+                        {membresPersonnelFiltres.map((member) => (
                           <div key={member.id} className="staff-card-row">
                             <div className="staff-avatar-circle">
                               {member.prenom?.[0]}
@@ -1616,6 +1759,9 @@ export default function DirectorDashboard({
                                 {member.prenom} {member.nom}
                               </h4>
                               <p className="staff-email">{member.email}</p>
+                              {member.telephone && (
+                                <p className="staff-email">{member.telephone}</p>
+                              )}
                               <span
                                 className={`role-pill ${member.role.toLowerCase()}`}
                               >
@@ -1653,6 +1799,7 @@ export default function DirectorDashboard({
                           </div>
                         ))}
                       </div>
+                      )}
                     </div>
                   </div>
                 </motion.div>
