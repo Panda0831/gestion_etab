@@ -380,6 +380,29 @@ describe('PointageService', () => {
       expect(appel.where.professeurId).toBe(PROF_1);
       expect(appel.where.professeur).toEqual({ etablissementId: ETAB_A });
     });
+
+    it('applique les filtres par défaut sans query et chaque borne de période prise isolément', async () => {
+      prisma.pointage.findMany.mockResolvedValue([]);
+      prisma.pointage.count.mockResolvedValue(0);
+
+      await service.findMoi(professeurUser);
+      expect(prisma.pointage.findMany.mock.calls[0][0].where).toEqual({
+        professeur: { etablissementId: ETAB_A },
+        professeurId: PROF_1,
+      });
+
+      await service.findAll(directeurA, { dateDebut: '2027-01-10' });
+      expect(prisma.pointage.findMany.mock.calls[1][0].where).toEqual({
+        professeur: { etablissementId: ETAB_A },
+        datePointage: { gte: new Date('2027-01-10T00:00:00.000Z') },
+      });
+
+      await service.findAll(directeurA, { dateFin: '2027-01-20' });
+      expect(prisma.pointage.findMany.mock.calls[2][0].where).toEqual({
+        professeur: { etablissementId: ETAB_A },
+        datePointage: { lte: new Date('2027-01-20T00:00:00.000Z') },
+      });
+    });
   });
 
   describe('findByProfesseur', () => {
@@ -476,6 +499,37 @@ describe('PointageService', () => {
           where: { id: POINTAGE_ID },
           data: expect.objectContaining({
             heureDepart: new Date('1970-01-01T16:45:00.000Z'),
+            statut: StatutPointage.PRESENT,
+          }),
+        }),
+      );
+    });
+
+    it('efface les deux heures en base lorsque heureArrivee et heureDepart valent null', async () => {
+      prisma.pointage.findFirst.mockResolvedValueOnce(
+        fabriquerPointage({
+          heureDepart: new Date('1970-01-01T16:45:00.000Z'),
+          statut: StatutPointage.RETARD,
+        }),
+      );
+      prisma.pointage.update.mockImplementation(({ data }) =>
+        Promise.resolve(fabriquerPointage({ ...data })),
+      );
+
+      const res = await service.update(
+        POINTAGE_ID,
+        { heureArrivee: null, heureDepart: null },
+        directeurA,
+      );
+
+      expect(res.heureArrivee).toBeNull();
+      expect(res.heureDepart).toBeNull();
+      expect(res.statut).toBe(StatutPointage.PRESENT);
+      expect(prisma.pointage.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            heureArrivee: null,
+            heureDepart: null,
             statut: StatutPointage.PRESENT,
           }),
         }),
@@ -631,9 +685,50 @@ describe('PointageService', () => {
         ),
       ).rejects.toThrow('Un pointage existe déjà');
     });
+
+    it('utilise l’horloge système par défaut quand maintenant n’est pas fourni', async () => {
+      jest.useFakeTimers();
+      try {
+        jest.setSystemTime(new Date('2027-01-04T07:05:09.000Z'));
+        prisma.pointage.findFirst.mockResolvedValueOnce(null);
+        prisma.pointage.create.mockImplementation(({ data }) =>
+          Promise.resolve(fabriquerPointage({ ...data })),
+        );
+
+        const res = await service.pointerArriveeMoi(professeurUser);
+
+        expect(res.datePointage).toEqual(new Date('2027-01-04T00:00:00.000Z'));
+        expect(res.heureArrivee).toEqual(new Date('1970-01-01T07:05:09.000Z'));
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 
   describe('pointerDepartMoi (auto-pointage départ)', () => {
+    it('utilise l’horloge système par défaut quand maintenant n’est pas fourni', async () => {
+      jest.useFakeTimers();
+      try {
+        jest.setSystemTime(new Date('2027-01-04T16:45:12.000Z'));
+        prisma.pointage.findFirst.mockResolvedValueOnce(fabriquerPointage());
+        prisma.pointage.update.mockImplementation(({ data }) =>
+          Promise.resolve(fabriquerPointage({ ...data })),
+        );
+
+        const res = await service.pointerDepartMoi(professeurUser);
+
+        expect(res.heureDepart).toEqual(new Date('1970-01-01T16:45:12.000Z'));
+        expect(prisma.pointage.findFirst).toHaveBeenCalledWith({
+          where: {
+            professeurId: PROF_1,
+            datePointage: new Date('2027-01-04T00:00:00.000Z'),
+          },
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('renseigne heureDepart à l’heure serveur et conserve le statut existant', async () => {
       prisma.pointage.findFirst.mockResolvedValueOnce(
         fabriquerPointage({ statut: StatutPointage.RETARD }),

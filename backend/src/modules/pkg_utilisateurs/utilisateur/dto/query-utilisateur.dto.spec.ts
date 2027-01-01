@@ -56,6 +56,39 @@ describe('QueryUtilisateurDto', () => {
     expect(dto.roles).toBeUndefined();
   });
 
+  it('gère roles sous forme de tableau (query répétée) avec segments CSV et espaces', async () => {
+    const dto = await transformerQuery({
+      roles: [' PROFESSEUR , SECRETAIRE ', 'COMPTABLE', ''],
+    });
+    expect(dto.roles).toEqual([
+      RoleUtilisateur.PROFESSEUR,
+      RoleUtilisateur.SECRETAIRE,
+      RoleUtilisateur.COMPTABLE,
+    ]);
+  });
+
+  it('renvoie roles undefined pour un tableau de segments vides', async () => {
+    const dto = await transformerQuery({ roles: ['', ' , '] });
+    expect(dto.roles).toBeUndefined();
+  });
+
+  it('conserve les valeurs booléennes actif déjà typées et laisse passer search non chaîne au validateur', async () => {
+    const dtoTrue = await transformerQuery({ actif: true });
+    const dtoFalse = await transformerQuery({ actif: false });
+    expect(dtoTrue.actif).toBe(true);
+    expect(dtoFalse.actif).toBe(false);
+
+    await expect(transformerQuery({ search: 123 })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(transformerQuery({ roles: 123 })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(
+      transformerQuery({ roles: ['PROFESSEUR', 42] }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('écarte les champs inconnus (etablissementId, motDePasse) via whitelist', async () => {
     const dto = await transformerQuery({
       search: 'a',

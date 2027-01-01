@@ -231,6 +231,19 @@ describe('DTOs et utilitaires du pointage', () => {
       );
     });
 
+    it('heureDepuisInstant et jourCourantUtc utilisent l’instant courant par défaut', () => {
+      jest.useFakeTimers();
+      try {
+        jest.setSystemTime(new Date('2027-01-04T18:45:30.000Z'));
+        expect(heureDepuisInstant().toISOString()).toBe(
+          '1970-01-01T18:45:30.000Z',
+        );
+        expect(jourCourantUtc().toISOString()).toBe('2027-01-04T00:00:00.000Z');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('extraireHeureHHmm gère Date, ISO, HH:mm et valeurs nulles/invalides', () => {
       expect(extraireHeureHHmm(new Date('1970-01-01T07:05:00.000Z'))).toBe(
         '07:05',

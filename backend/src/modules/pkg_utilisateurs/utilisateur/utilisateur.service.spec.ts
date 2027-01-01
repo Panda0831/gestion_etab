@@ -321,6 +321,23 @@ describe('UtilisateurService', () => {
       expect(res).not.toHaveProperty('motDePasse');
     });
 
+    it('met à jour le téléphone lorsqu’il est explicitement fourni', async () => {
+      prisma.utilisateur.findFirst.mockResolvedValueOnce(userBase);
+      const res = await service.update(
+        USER_CIBLE,
+        { telephone: '0341234567' },
+        ETAB_A,
+      );
+      const data = (
+        prisma.utilisateur.update.mock.calls[0][0] as {
+          data: Record<string, unknown>;
+        }
+      ).data;
+      expect(data).toEqual({ telephone: '0341234567' });
+      expect(res.telephone).toBe('0341234567');
+      expect(res).not.toHaveProperty('motDePasse');
+    });
+
     it('ne hache pas le mot de passe si non fourni et ne touche pas email si absent', async () => {
       prisma.utilisateur.findFirst.mockResolvedValueOnce(userBase);
       await service.update(USER_CIBLE, { prenom: 'Paul' }, ETAB_A);

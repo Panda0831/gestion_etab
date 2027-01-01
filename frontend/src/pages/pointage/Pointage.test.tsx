@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -310,6 +317,233 @@ describe("Pointage — vue professeur", () => {
     expect(await screen.findByText("Page 1 / 2")).toBeInTheDocument();
   });
 
+  it("affiche le badge Absent, le libellé brut d'un statut inconnu et des tirets pour dates/heures invalides", async () => {
+    getMonPointageMock.mockImplementation(async (filtres) => {
+      if (filtres?.date) {
+        return {
+          data: [
+            pointageModele({
+              datePointage: `${aujourdhui}T00:00:00.000Z`,
+              statut: "ABSENT",
+              heureArrivee: null,
+            }),
+          ],
+          total: 1,
+          page: 1,
+          limit: 1,
+          totalPages: 1,
+        };
+      }
+      return {
+        data: [
+          pointageModele({
+            id: "h-abs",
+            statut: "ABSENT",
+            heureArrivee: "1970-01-01Txx:yy:00.000Z",
+            heureDepart: null,
+            datePointage: "2027-01-05T00:00:00.000Z",
+          }),
+          pointageModele({
+            id: "h-conge",
+            statut: "CONGE" as unknown as PointageModele["statut"],
+            heureArrivee: null,
+            heureDepart: null,
+            datePointage: "date-invalide",
+          }),
+          pointageModele({
+            id: "h-vide",
+            statut: "PRESENT",
+            heureArrivee: "",
+            heureDepart: "",
+            datePointage: "",
+          }),
+        ],
+        total: 3,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
+      };
+    });
+
+    rendre(professeur);
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Absent").length).toBeGreaterThanOrEqual(2);
+    });
+    expect(screen.getByText("CONGE")).toHaveClass("ptg-badge-neutre");
+    expect(screen.getByText("05/01/2027")).toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(8);
+    expect(
+      screen.getByRole("button", { name: "Pointer mon arrivée" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Pointer mon départ" }),
+    ).toBeDisabled();
+  });
+
+  it("ramène la pagination à la dernière page disponible quand l'historique rétrécit après une action", async () => {
+    let totalPagesCourant = 2;
+    getMonPointageMock.mockImplementation(async (filtres) => {
+      if (filtres?.date) {
+        return {
+          data: [
+            pointageModele({
+              datePointage: `${aujourdhui}T00:00:00.000Z`,
+            }),
+          ],
+          total: 1,
+          page: 1,
+          limit: 1,
+          totalPages: 1,
+        };
+      }
+      const p = filtres?.page ?? 1;
+      return {
+        data: [pointageModele({ id: `pt-p${p}` })],
+        total: totalPagesCourant * 10,
+        page: p,
+        limit: 10,
+        totalPages: totalPagesCourant,
+      };
+    });
+    pointerDepartMock.mockResolvedValueOnce(
+      pointageModele({
+        datePointage: `${aujourdhui}T00:00:00.000Z`,
+        heureDepart: "1970-01-01T16:00:00.000Z",
+      }),
+    );
+
+    rendre(professeur);
+
+    expect(await screen.findByText("Page 1 / 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Suivant" }));
+    expect(await screen.findByText("Page 2 / 2")).toBeInTheDocument();
+
+    totalPagesCourant = 1;
+    const btnDepart = screen.getByRole("button", { name: "Pointer mon départ" });
+    await waitFor(() => expect(btnDepart).toBeEnabled());
+    await userEvent.click(btnDepart);
+
+    expect(
+      await screen.findByText("Votre départ a bien été enregistré."),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(getMonPointageMock).toHaveBeenLastCalledWith({
+        page: 1,
+        limit: 10,
+      });
+    });
+    expect(await screen.findByText("Page 1 / 1")).toBeInTheDocument();
+  });
+
+  it("affiche le repli français quand l'historique échoue avec un message vide ou non Error", async () => {
+    getMonPointageMock.mockImplementation(async (filtres) => {
+      if (filtres?.date) {
+        return { data: [], total: 0, page: 1, limit: 1, totalPages: 0 };
+      }
+      return Promise.reject(new Error(""));
+    });
+
+    const premier = rendre(professeur);
+    expect(
+      await screen.findByText("Impossible de charger votre historique."),
+    ).toBeInTheDocument();
+    premier.unmount();
+
+    getMonPointageMock.mockImplementation(async (filtres) => {
+      if (filtres?.date) {
+        return { data: [], total: 0, page: 1, limit: 1, totalPages: 0 };
+      }
+      return Promise.reject("coupure");
+    });
+
+    rendre(professeur);
+    expect(
+      await screen.findByText("Impossible de charger votre historique."),
+    ).toBeInTheDocument();
+  });
+
+  it("affiche l'erreur serveur puis le repli français quand le pointage du départ échoue", async () => {
+    getMonPointageMock.mockImplementation(async (filtres) => {
+      if (filtres?.date) {
+        return {
+          data: [
+            pointageModele({
+              datePointage: `${aujourdhui}T00:00:00.000Z`,
+            }),
+          ],
+          total: 1,
+          page: 1,
+          limit: 1,
+          totalPages: 1,
+        };
+      }
+      return { data: [], total: 0, page: 1, limit: 10, totalPages: 0 };
+    });
+    pointerDepartMock
+      .mockRejectedValueOnce(new Error("Départ déjà enregistré côté serveur"))
+      .mockRejectedValueOnce("panne reseau");
+
+    rendre(professeur);
+
+    const btnDepart = await screen.findByRole("button", {
+      name: "Pointer mon départ",
+    });
+    await waitFor(() => expect(btnDepart).toBeEnabled());
+
+    await userEvent.click(btnDepart);
+    expect(
+      await screen.findByText("Départ déjà enregistré côté serveur"),
+    ).toBeInTheDocument();
+
+    await userEvent.click(btnDepart);
+    expect(
+      await screen.findByText("Impossible d’enregistrer votre départ."),
+    ).toBeInTheDocument();
+  });
+
+  it("réinitialise les filtres depuis le bouton de l'état vide de l'historique professeur", async () => {
+    getMonPointageMock.mockImplementation(async (filtres) => {
+      if (filtres?.date) {
+        return { data: [], total: 0, page: 1, limit: 1, totalPages: 0 };
+      }
+      if (filtres?.statut) {
+        return { data: [], total: 0, page: 1, limit: 10, totalPages: 0 };
+      }
+      return {
+        data: [pointageModele({ datePointage: "2027-01-05T00:00:00.000Z" })],
+        total: 1,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
+      };
+    });
+
+    rendre(professeur);
+    expect(await screen.findByText("05/01/2027")).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("Statut"), "RETARD");
+    expect(
+      await screen.findByText("Aucun pointage trouvé pour ces critères."),
+    ).toBeInTheDocument();
+
+    const conteneurVide = screen
+      .getByText("Aucun pointage trouvé pour ces critères.")
+      .closest(".dash-empty") as HTMLElement;
+    await userEvent.click(
+      within(conteneurVide).getByRole("button", {
+        name: "Réinitialiser les filtres",
+      }),
+    );
+
+    expect(await screen.findByText("05/01/2027")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(getMonPointageMock).toHaveBeenLastCalledWith({
+        page: 1,
+        limit: 10,
+      });
+    });
+  });
 });
 
 const professeursFixture: ProfesseurPointageResume[] = [
@@ -772,5 +1006,104 @@ describe("Pointage — vue gestion (directeur et secrétaire)", () => {
     ).toBeInTheDocument();
     expect(getPointagesMock).not.toHaveBeenCalled();
     expect(getMonPointage).not.toHaveBeenCalled();
+  });
+
+  it("affiche professeurId quand la relation professeur est absente et « — » pour dates/heures invalides", async () => {
+    getPointagesMock.mockResolvedValueOnce(
+      reponsePage([
+        pointageAvecProf({
+          id: "pt-sans-rel",
+          professeur: undefined,
+          professeurId: "prof-sans-nom",
+          datePointage: "invalide",
+          heureArrivee: null,
+          heureDepart: "1970-01-01Txx:yy:00.000Z",
+        }),
+      ]),
+    );
+    rendre(directeur);
+
+    const ligne = await screen.findByRole("row", { name: /prof-sans-nom/ });
+    expect(within(ligne).getByText("prof-sans-nom")).toBeInTheDocument();
+    expect(within(ligne).getAllByText("—")).toHaveLength(3);
+
+    await userEvent.click(
+      within(ligne).getByRole("button", { name: "Modifier" }),
+    );
+    expect(screen.getByLabelText("Heure d’arrivée à modifier")).toHaveValue("");
+    expect(screen.getByLabelText("Heure de départ à modifier")).toHaveValue("");
+  });
+
+  it("affiche les messages de repli quand chargement, création, modification et suppression échouent sans Error", async () => {
+    getProfesseursMock.mockRejectedValueOnce("x");
+    const chargementProfesseurs = rendre(directeur);
+    expect(
+      await screen.findByText("Impossible de charger la liste des professeurs."),
+    ).toBeInTheDocument();
+    chargementProfesseurs.unmount();
+
+    getPointagesMock.mockRejectedValueOnce("x");
+    const chargementHistorique = rendre(directeur);
+    expect(
+      await screen.findByText("Impossible de charger les pointages."),
+    ).toBeInTheDocument();
+    chargementHistorique.unmount();
+
+    createMock.mockRejectedValueOnce("x");
+    updateMock.mockRejectedValueOnce("x");
+    deleteMock.mockRejectedValueOnce("x");
+    rendre(directeur);
+    await screen.findByRole("row", { name: /Jean Rakoto/ });
+
+    await userEvent.selectOptions(screen.getByLabelText("Professeur"), "prof-1");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Créer le pointage" }),
+    );
+    expect(
+      await screen.findByText("Impossible de créer le pointage."),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Modifier" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(
+      await screen.findByText("Impossible de modifier le pointage."),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Supprimer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Confirmer" }));
+    expect(
+      await screen.findByText("Impossible de supprimer le pointage."),
+    ).toBeInTheDocument();
+  });
+
+  it("ignore la résolution ou le rejet tardif de getProfesseursPointage après démontage", async () => {
+    let resoudre!: (v: ProfesseurPointageResume[]) => void;
+    const promesse1 = new Promise<ProfesseurPointageResume[]>((res) => {
+      resoudre = res;
+    });
+    getProfesseursMock.mockReturnValueOnce(promesse1);
+
+    const premier = rendre(directeur);
+    premier.unmount();
+    await act(async () => {
+      resoudre(professeursFixture);
+      await Promise.resolve();
+    });
+    expect(getProfesseursMock).toHaveBeenCalledTimes(1);
+
+    let rejeter!: (e: unknown) => void;
+    const promesse2 = new Promise<ProfesseurPointageResume[]>((_, rej) => {
+      rejeter = rej;
+    });
+    getProfesseursMock.mockReturnValueOnce(promesse2);
+    const second = rendre(directeur);
+    second.unmount();
+    await act(async () => {
+      rejeter(new Error("tardif"));
+      await Promise.resolve();
+    });
   });
 });

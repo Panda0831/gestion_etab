@@ -131,6 +131,19 @@ describe("services/pointageService", () => {
       expect(nettoyerModificationPointage({ datePointage: "2027-01-05" })).toEqual({
         datePointage: "2027-01-05",
       });
+      expect(
+        nettoyerModificationPointage({
+          datePointage: "2027-01-06",
+          heureArrivee: "07:30",
+          heureDepart: "17:30",
+          statut: "RETARD",
+        }),
+      ).toEqual({
+        datePointage: "2027-01-06",
+        heureArrivee: "07:30",
+        heureDepart: "17:30",
+        statut: "RETARD",
+      });
     });
   });
 
