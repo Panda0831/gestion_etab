@@ -301,6 +301,8 @@ model Pointage {
 
   professeur Utilisateur @relation("ProfesseurPointages", fields: [professeurId], references: [id], onDelete: Cascade)
 
+  @@unique([professeurId, datePointage], map: "pointage_professeur_id_date_pointage_key")
+  @@index([datePointage], map: "idx_pointage_date_pointage")
   @@map("pointage")
 }
 
