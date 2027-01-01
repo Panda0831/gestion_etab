@@ -43,6 +43,14 @@ export class PointageService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(createPointageDto: CreatePointageDto, user: JwtPayload) {
+    const heureArrivee = createPointageDto.heureArrivee
+      ? convertirHeureEnDateUtc(createPointageDto.heureArrivee)
+      : null;
+    const heureDepart = createPointageDto.heureDepart
+      ? convertirHeureEnDateUtc(createPointageDto.heureDepart)
+      : null;
+    this.assertIntervalleHoraire(heureArrivee, heureDepart);
+
     await this.verifierProfesseurDansEtablissement(
       createPointageDto.professeurId,
       user.etablissementId,
@@ -53,14 +61,6 @@ export class PointageService {
       createPointageDto.professeurId,
       datePointage,
     );
-
-    const heureArrivee = createPointageDto.heureArrivee
-      ? convertirHeureEnDateUtc(createPointageDto.heureArrivee)
-      : null;
-    const heureDepart = createPointageDto.heureDepart
-      ? convertirHeureEnDateUtc(createPointageDto.heureDepart)
-      : null;
-    this.assertIntervalleHoraire(heureArrivee, heureDepart);
 
     const statut = determinerStatutPointage({
       statut: createPointageDto.statut,
