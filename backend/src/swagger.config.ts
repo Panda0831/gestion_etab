@@ -48,6 +48,13 @@ export function buildSwaggerConfig() {
         'Toutes les routes `/utilisateur` exigent un jeton JWT et sont limitées à l’établissement du jeton. La création, la modification, la suppression et l’activation/désactivation (`PATCH /utilisateur/:id/statut`) sont réservées au `DIRECTEUR` (la lecture de liste est aussi ouverte aux `SECRETAIRE` et `COMPTABLE`).',
         'Un compte désactivé (`actif = false`) reçoit un `401` sur `/auth/login` et `/auth/token` sans mise à jour de `derniereConnexion`.',
         '',
+        '## Recherche et filtres du personnel',
+        '`GET /utilisateur` (`DIRECTEUR`, `SECRETAIRE`, `COMPTABLE`) renvoie la liste des comptes de l’établissement du jeton (tri `createdAt` décroissant, sans `motDePasse`) avec des filtres cumulables :',
+        '- `search` (max 100 caractères, espaces de bord retirés) : recherche partielle insensible à la casse sur `nom`, `prenom`, `email` ou `telephone` (opérateur OU entre ces quatre champs).',
+        '- `role` : un rôle unique (`RoleUtilisateur`) ; `roles` : plusieurs rôles séparés par des virgules (ex. `PROFESSEUR,SECRETAIRE`), **prioritaire sur `role`** lorsqu’il est non vide.',
+        '- `actif` : `true` (comptes actifs) ou `false` (comptes désactivés).',
+        'Dans l’interface direction (**Gestion du personnel**), la liste « Membres du personnel » affiche les professeurs, secrétaires et comptables avec recherche instantanée (insensible à la casse et aux accents), filtres par rôle et par statut (`Tous`, `Actif`, `Inactif`), compteur de résultats et réinitialisation des filtres.',
+        '',
         '## Mon profil',
         '`PATCH /auth/profile` met à jour uniquement `nom`, `prenom` et `telephone` du compte connecté (`role`, `email`, `etablissementId`, `motDePasse` et `actif` sont ignorés ; réponse sans `motDePasse`).',
         '`PATCH /auth/password` change le mot de passe après vérification bcrypt de `motDePasseActuel` (erroné → `400` sans invalider le JWT en cours). Les champs de mot de passe sont masqués dans le journal d’audit.',
@@ -61,6 +68,13 @@ export function buildSwaggerConfig() {
         '`POST /eleve/:id/valider` et `POST /eleve/:id/refuser` (`DIRECTEUR`/`SECRETAIRE`) traitent uniquement les demandes `EN_ATTENTE` de son établissement : la validation exige une `classeId` du même établissement et garantit le matricule (remplace l’ancien `3350` si présent), le refus exige un `motif` non vide et enregistre `statutInscription = NON_INSCRIT` + `motifRefus`.',
         'Les routes `/eleve` (liste, détail, recherche par utilisateur, modification) sont scopées à l’établissement du jeton et n’exposent jamais `motDePasse` ; `PATCH /eleve/:id` (`DIRECTEUR`/`SECRETAIRE`) ne modifie que `classeId`, `dateNaissance`, `lieuNaissance` et `sexe`.',
         '`GET /eleve/export/csv` et `POST /eleve/import/csv` (`DIRECTEUR`/`SECRETAIRE`) assurent l’export et l’import CSV UTF-8 des élèves de l’établissement du jeton (filtre `classeId` validé `400`/`404`, BOM, anti-formule à l’export ; champ multipart `file` de 2 Mo max et 1000 lignes max à l’import, transactions indépendantes par ligne, matricule automatique et statut `INSCRIT`/`EN_ATTENTE` forcés, erreurs détaillées par numéro de ligne physique).',
+        '',
+        '## Pointage des professeurs et auto-pointage',
+        'Un seul pointage par professeur et par jour (unicité `(professeurId, datePointage)` en base ; doublon → `409`). `datePointage` est normalisée en `YYYY-MM-DDT00:00:00.000Z` et les heures (`heureArrivee`, `heureDepart`) en `1970-01-01THH:mm:ss.000Z` (UTC).',
+        '- **Auto-pointage (`PROFESSEUR`)** : `POST /pointage/moi/arrivee` (`200`, heure serveur UTC ; `409` si une ligne du jour existe déjà) et `POST /pointage/moi/depart` (`200` ; `404` sans arrivée enregistrée aujourd’hui, `400` si le départ est déjà saisi ou antérieur à l’arrivée). `GET /pointage/moi` renvoie l’historique personnel paginé.',
+        '- **Gestion (`DIRECTEUR` et `SECRETAIRE`)** : `POST /pointage` (création manuelle ; `400` si `heureDepart < heureArrivee`, vérifié avant le contrôle de doublon), `GET /pointage` (filtres `date` prioritaire sur `dateDebut`/`dateFin`, `professeurId`, `statut`, `page` ≥ 1, `limit` 1 à 100 défaut 20 ; `dateDebut > dateFin` → `400`), `GET /pointage/professeur/:professeurId`, `PATCH /pointage/:id` (`null` sur une heure l’efface ; `professeurId` immuable). `GET /pointage/:id` est aussi accessible au `PROFESSEUR` pour son propre pointage. `DELETE /pointage/:id` est réservé au `DIRECTEUR`.',
+        '- **Statut calculé** (`PRESENT`, `ABSENT`, `RETARD`) : priorité à `ABSENT` explicite, sinon `RETARD` si l’heure d’arrivée dépasse `POINTAGE_HEURE_LIMITE_ARRIVEE` (défaut `07:30` UTC), sinon le statut fourni ou `PRESENT`.',
+        '- Toutes les listes paginées renvoient `{ data, total, page, limit, totalPages }` et n’exposent jamais `motDePasse`. Interface frontend dédiée sur `/pointage` (`PROFESSEUR`, `SECRETAIRE`, `DIRECTEUR`).',
         '',
         '## Temps réel',
         'La messagerie instantanée utilise **Socket.io** sur le namespace `/messagerie` (hors REST).',
@@ -92,14 +106,17 @@ export function buildSwaggerConfig() {
     .addTag('Système', 'État et informations générales de l’API')
     .addTag(
       'Utilisateurs',
-      'Comptes utilisateurs de l’établissement (authentifié, scopé établissement ; activation/désactivation par le directeur via PATCH /utilisateur/:id/statut)',
+      'Comptes utilisateurs de l’établissement (authentifié, scopé établissement ; recherche `search` et filtres `role`/`roles`/`actif` sur GET /utilisateur ; activation/désactivation par le directeur via PATCH /utilisateur/:id/statut)',
     )
     .addTag(
       'Élèves',
       'Inscriptions, admissions, dossiers élèves, import/export CSV et suivi parent',
     )
     .addTag('Parents', 'Profils des parents d’élèves')
-    .addTag('Pointage', 'Présences et absences des enseignants')
+    .addTag(
+      'Pointage',
+      'Présences, absences, retards et auto-pointage des enseignants (arrivée/départ, historique et gestion par la direction ou le secrétariat)',
+    )
     .addTag('Établissements', 'Paramètres généraux de l’établissement')
     .addTag('Niveaux scolaires', 'Niveaux d’enseignement (6ème, 5ème…)')
     .addTag('Classes', 'Classes et salles par niveau et année scolaire')

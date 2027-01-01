@@ -76,6 +76,7 @@ Système complet de gestion d'établissement scolaire : administration, structur
 | `TRUST_PROXY` | Confiance Express envers les proxys (`req.ip` derrière Nginx) | `1` en prod, `false` sinon (auto) |
 | `THROTTLE_TTL_MS` / `THROTTLE_LIMIT` | Fenêtre et limite de requêtes par IP et par route | `60000` ms / `100` |
 | `AUTH_THROTTLE_TTL_MS` / `AUTH_THROTTLE_LIMIT` | Fenêtre et limite renforcée sur `/auth/login`, `/auth/register`, `/auth/token`, `/auth/mot-de-passe-oublie`, `/auth/reinitialiser-mot-de-passe` | `60000` ms / `20` |
+| `POINTAGE_HEURE_LIMITE_ARRIVEE` | Heure limite d'arrivée des professeurs (**UTC**, format `HH:mm` ou `HH:mm:ss`) au-delà de laquelle le statut calculé est `RETARD` ; toute valeur absente ou invalide retombe sur le défaut | `07:30` |
 | `HTTP_PORT` | Port public exposé par le reverse proxy Nginx (prod) | `80` |
 
 ## Démarrage en développement
@@ -238,7 +239,7 @@ Le scoping métier repose sur `@CurrentUser().etablissementId` : chaque utilisat
   | Route | Accès | Règles appliquées |
   | --- | --- | --- |
   | `POST /utilisateur` | `DIRECTEUR` | `etablissementId` forcé depuis le JWT (jamais depuis le corps), mot de passe haché, doublon d'email dans l'établissement → `409` français. |
-  | `GET /utilisateur` | `DIRECTEUR`, `SECRETAIRE`, `COMPTABLE` | Toujours filtré par l'`etablissementId` du JWT (un paramètre `?etablissementId=` externe est ignoré), jamais de `motDePasse`. |
+  | `GET /utilisateur` | `DIRECTEUR`, `SECRETAIRE`, `COMPTABLE` | Toujours filtré par l'`etablissementId` du JWT (un paramètre `?etablissementId=` externe est ignoré), jamais de `motDePasse`. Filtres cumulables `search`, `role`, `roles` (CSV prioritaire sur `role`) et `actif` (voir [Liste, recherche et filtres du personnel](#liste-recherche-et-filtres-du-personnel)). |
   | `GET /utilisateur/:id` | Administration du même établissement ou **le titulaire lui-même** | `403` si un non-admin lit un tiers ; `404` cross-établissement ; `400` si l'identifiant n'est pas un UUID. |
   | `PATCH /utilisateur/:id` | `DIRECTEUR` | `UpdateUtilisateurDto` explicite (`email`, `motDePasse` ≥ 6 car., `nom`, `prenom`, `telephone`) : la whitelist retire `role`, `etablissementId` et `actif` ; scoping établissement. |
   | `PATCH /utilisateur/:id/statut` | `DIRECTEUR` | Activation / désactivation scopée (règles ci-dessus). |
@@ -312,6 +313,58 @@ Les rôles `DIRECTEUR` et `SECRETAIRE` disposent de deux routes dédiées, stric
 - **Interface (`/eleves`, `ListEleve.tsx`)** :
   - Pour `DIRECTEUR` et `SECRETAIRE`, une barre d'actions propose **« Exporter CSV »** (respecte le filtre de classe actif `classeFilter` ; téléchargement navigateur via `telechargerFichier` qui joint le jeton Bearer et reprend le nom du serveur dans `Content-Disposition`) et **« Importer CSV »** (sélection d'un fichier `.csv` + classe de destination facultative via `upload` avec `FormData` clé `file`).
   - Le bilan affiche le nombre d'élèves importés et la liste des erreurs par ligne (`Ligne X : message`) ; la liste des élèves se recharge automatiquement après un import ayant créé au moins un élève.
+
+### Liste, recherche et filtres du personnel
+
+La « liste et recherche du personnel » couvre à la fois l'API `GET /utilisateur` et la liste **Membres du personnel** de l'écran direction (**Gestion du personnel**).
+
+- **API `GET /utilisateur` (`DIRECTEUR`, `SECRETAIRE`, `COMPTABLE`)** :
+  - Toujours limitée à l'`etablissementId` du jeton JWT (tout paramètre `etablissementId` de la requête est ignoré) et **sans jamais renvoyer `motDePasse`**. Renvoie un tableau JSON trié par `createdAt` décroissant (non paginé), incluant un résumé `etablissement`.
+  - **Filtres cumulables** (`QueryUtilisateurDto`, validés et transformés par `class-validator` / `class-transformer`, paramètres invalides → `400` au contrat d'erreur à 5 clés) :
+    | Paramètre | Type / format | Règle appliquée |
+    | --- | --- | --- |
+    | `search` | chaîne (max 100 caractères) | Espaces de bord retirés (`trim()`). Recherche partielle (`contains`) **insensible à la casse** (`mode: 'insensitive'`) sur `nom`, `prenom`, `email` **ou** `telephone` (`OR` entre ces quatre champs). |
+    | `role` | un `RoleUtilisateur` (`DIRECTEUR`, `SECRETAIRE`, `COMPTABLE`, `PROFESSEUR`, `ELEVE`, `PARENT`) | Filtre sur un seul rôle (`400` si la valeur n'appartient pas à l'enum). |
+    | `roles` | liste de rôles séparés par des virgules (ex. `PROFESSEUR,SECRETAIRE,COMPTABLE`) | Découpé sur `,`, segments nettoyés et segments vides ignorés. **Prioritaire sur `role`** dès qu'il contient au moins un rôle (`role IN (...)`). Un paramètre `roles` vide ou composé uniquement de virgules est ignoré. |
+    | `actif` | `true` ou `false` | `true` → comptes actifs uniquement, `false` → comptes désactivés uniquement. |
+  - Exemple : `GET /utilisateur?roles=PROFESSEUR,SECRETAIRE,COMPTABLE&actif=true&search=rakoto`.
+- **Interface direction — section « Membres du personnel » (`DirectorDashboard.tsx`)** :
+  - **Périmètre affiché** : seuls les membres du personnel (`PROFESSEUR`, `SECRETAIRE`, `COMPTABLE`) issus de `/utilisateur` sont listés comme « Membres du personnel » (les élèves et parents ne polluent plus cette liste).
+  - **Recherche instantanée côté client** (sans requête réseau à chaque frappe) : insensible à la **casse** et aux **accents** (normalisation NFD sans diacritiques, minuscules, `trim`). La sous-chaîne cherchée est comparée au nom complet (dans l'ordre affiché « prénom nom » et dans l'ordre « nom prénom »), au nom, au prénom, à l'email et au téléphone.
+  - **Filtres combinables** : filtre par rôle (`Tout le personnel` par défaut, ou un rôle précis parmi `Professeur`, `Secrétaire`, `Comptable`) et filtre par statut (`Tous` par défaut, `Actif` ou `Inactif` selon `actif !== false`).
+  - **Retour utilisateur et accessibilité** : compteur de résultats affichant « N sur M membres » annoncé aux lecteurs d'écran (`aria-live="polite"`), téléphone affiché lorsqu'il est renseigné, badge `Actif` / `Désactivé` et bascule d'activation conservés.
+  - **États vides et réinitialisation** : message distinct selon qu'aucun membre du personnel n'existe ou qu'aucun résultat ne correspond aux critères ; bouton **« Réinitialiser les filtres »** présent dans la barre de filtres (dès qu'un filtre ou une recherche est actif) et dans l'état vide filtré. Après un ajout réussi de personnel (`/auth/register` puis création du profil), les filtres et la recherche sont réinitialisés pour que la nouvelle carte soit visible.
+
+### Pointage des professeurs et auto-pointage
+
+Le module `/pointage` gère les présences des enseignants (arrivée, départ, statut `PRESENT` / `ABSENT` / `RETARD` et historique) et l'auto-pointage par les professeurs. Le modèle Prisma `Pointage` impose une **contrainte d'unicité `(professeurId, datePointage)`** (un seul pointage par professeur et par jour) ainsi qu'un index sur `datePointage` (migration `20270101090000_pointage_unique_professeur_jour`).
+
+- **Normalisation des dates et heures (UTC)** :
+  - `datePointage` (`@db.Date`) est stockée et renvoyée à `YYYY-MM-DDT00:00:00.000Z` (jour civil UTC).
+  - `heureArrivee` et `heureDepart` (`@db.Time`) sont normalisées sur la date de référence `1970-01-01THH:mm:ss.000Z` (entrées acceptées : `HH:mm`, `HH:mm:ss` ou datetime ISO). Le frontend formate l'affichage directement par extraction `slice(0, 10)` et `slice(11, 16)` sans conversion de fuseau local.
+- **Calcul du statut (`PRESENT`, `ABSENT`, `RETARD`)** :
+  - L'heure limite d'arrivée se lit dans `POINTAGE_HEURE_LIMITE_ARRIVEE` (format `HH:mm` ou `HH:mm:ss` **UTC**, défaut **`07:30`** ; valeur absente ou invalide → `07:30`).
+  - Ordre de priorité : `ABSENT` explicitement fourni est toujours respecté → sinon arrivée **strictement postérieure** à l'heure limite ⇒ `RETARD` → sinon statut fourni s'il existe → sinon `PRESENT` (par défaut). Lors d'une modification (`PATCH`), le statut est recalculé sur les heures résultantes selon la même règle.
+- **Auto-pointage du professeur connecté (rôle `PROFESSEUR` uniquement, `200`)** :
+  | Route | Règles métier et codes d'erreur |
+  | --- | --- |
+  | `POST /pointage/moi/arrivee` | Enregistre l'heure serveur UTC du jour pour le professeur authentifié, statut calculé (`PRESENT` ou `RETARD`). Renvoie `409` si **une ligne de pointage existe déjà pour ce jour** (même sans heure d'arrivée, ex. créée en `ABSENT` par la direction) et gère le conflit de course concurrente (`P2002` → `409`). |
+  | `POST /pointage/moi/depart` | Renseigne l'heure serveur UTC de départ sur le pointage du jour : **`404`** si aucune arrivée n'a été pointée aujourd'hui ; **`400`** si l'heure de départ est déjà saisie ou est antérieure à l'heure d'arrivée. Conserve le statut existant. |
+  | `GET /pointage/moi` | Historique personnel paginé (`{ data, total, page, limit, totalPages }`), limité aux pointages du professeur connecté (impossible de lire ceux d'un collègue), avec les mêmes filtres de date et de statut que `GET /pointage`. |
+- **Gestion par la direction et le secrétariat (`DIRECTEUR` et `SECRETAIRE`, sauf suppression)** :
+  | Route | Accès et règles appliquées |
+  | --- | --- |
+  | `POST /pointage` | `DIRECTEUR`, `SECRETAIRE`. Corps `{ professeurId (UUID), datePointage (YYYY-MM-DD), heureArrivee?, heureDepart?, statut? }`. Le professeur doit exister, avoir le rôle `PROFESSEUR` et appartenir à l'établissement du JWT (`404` sinon). `heureDepart < heureArrivee` → **`400`** `L’heure de départ doit être postérieure ou égale à l’heure d’arrivée` (vérifié **avant** le contrôle de doublon). Doublon `(professeurId, datePointage)` → `409`. |
+  | `GET /pointage` | `DIRECTEUR`, `SECRETAIRE`. Liste paginée limitée à l'établissement du JWT (`professeur` joint sans `motDePasse`). Filtres : `date` (`YYYY-MM-DD`, **prioritaire** sur la plage), `dateDebut` / `dateFin` (incluses, `dateDebut > dateFin` → `400`), `professeurId` (UUID), `statut` (`PRESENT`/`ABSENT`/`RETARD`), `page` (≥ 1, défaut `1`), `limit` (1 à 100, défaut `20`). |
+  | `GET /pointage/professeur/:professeurId` | `DIRECTEUR`, `SECRETAIRE`. Historique paginé d'un professeur de l'établissement du JWT (`400` si UUID invalide, `404` s'il est inconnu, non professeur ou hors établissement), mêmes filtres de date et de statut. |
+  | `GET /pointage/:id` | `DIRECTEUR`, `SECRETAIRE` pour tout pointage de leur établissement ; `PROFESSEUR` pour **son propre** pointage uniquement (`404` sinon, y compris cross-établissement ; `400` si UUID invalide). |
+  | `PATCH /pointage/:id` | `DIRECTEUR`, `SECRETAIRE`. Modifie `datePointage`, `heureArrivee`, `heureDepart` ou `statut` (passer `null` sur `heureArrivee` ou `heureDepart` efface l'heure en base ; `professeurId` n'est pas modifiable). `heureDepart < heureArrivee` → `400`, changement de `datePointage` en doublon → `409`. |
+  | `DELETE /pointage/:id` | **`DIRECTEUR` uniquement** (`403` pour `SECRETAIRE`). Supprime le pointage (`404` si introuvable ou hors établissement). |
+- **Contrat d'erreur et audit** : toutes les erreurs (`400`, `401`, `403`, `404`, `409`) respectent le contrat JSON à exactement 5 clés `{ statusCode, message, error, timestamp, path }`. Les écritures réussies (`POST`/`PATCH`/`DELETE` en `2xx`) sont tracées dans `AuditLog`.
+- **Interface frontend `/pointage` (`Pointage.tsx`)** :
+  - Route accessible aux seuls rôles `PROFESSEUR`, `SECRETAIRE` et `DIRECTEUR` (tout autre rôle connecté est redirigé vers `/`). Lien **« Pointage »** présent dans la `NavBar` et dans la barre latérale du directeur sous « Gestion du personnel » ; lien **« Retour au tableau de bord »** en pied de vue.
+  - **Vue professeur (`PROFESSEUR`)** : cartes du pointage du jour (statut, heure d'arrivée, heure de départ, chargé via `GET /pointage/moi?date=<jour>&limit=1`), bouton **« Pointer mon arrivée »** désactivé dès qu'un pointage du jour existe et bouton **« Pointer mon départ »** désactivé tant que l'arrivée est absente ou le départ déjà pointé. Après un pointage réussi, l'état du jour est mis à jour immédiatement avec la réponse du serveur et l'historique est rechargé. Historique personnel paginé (10 lignes par page) filtrable par période (`dateDebut` / `dateFin`) et par statut, avec réinitialisation des filtres et gestion des états vides / erreurs en français.
+  - **Vue gestion (`SECRETAIRE` et `DIRECTEUR`)** : formulaire de création de pointage (liste déroulante alimentée par `GET /utilisateur?role=PROFESSEUR`, date du jour par défaut, heures et statut facultatifs), filtres par professeur, statut et période (`dateDebut` / `dateFin`), tableau paginé (10 lignes par page) avec édition en ligne (envoi de `null` pour vider une heure) et suppression réservée au `DIRECTEUR` confirmée en deux clics en ligne (sans `window.confirm`).
 
 ## Gestion des erreurs
 
@@ -414,7 +467,8 @@ Documentation interactive complète : **`/api`** (Swagger UI). Pour tester une r
 | Domaine | Préfixes / exemples d'endpoints |
 | --- | --- |
 | Authentification | `POST /auth/login`, `POST /auth/register`, `POST /auth/token`, `POST /auth/mot-de-passe-oublie`, `POST /auth/reinitialiser-mot-de-passe` (publics), `GET /auth/profile`, `PATCH /auth/profile`, `PATCH /auth/password` |
-| Utilisateurs & profils | `/utilisateur` (protégé, scopé établissement, dont `PATCH /utilisateur/:id/statut`), `/eleve` (inscription publique à matricule auto, `POST /eleve/:id/valider`, `POST /eleve/:id/refuser`, `GET /eleve/export/csv` et `POST /eleve/import/csv` pour `DIRECTEUR`/`SECRETAIRE`), `/parent`, `/pointage` (présences) |
+| Utilisateurs & profils | `/utilisateur` (protégé, scopé établissement, filtres `search`/`role`/`roles`/`actif` sur `GET /utilisateur`, `PATCH /utilisateur/:id/statut`), `/eleve` (inscription publique à matricule auto, `POST /eleve/:id/valider`, `POST /eleve/:id/refuser`, `GET /eleve/export/csv` et `POST /eleve/import/csv` pour `DIRECTEUR`/`SECRETAIRE`), `/parent` |
+| Pointage du personnel | `POST /pointage/moi/arrivee` et `POST /pointage/moi/depart` (`PROFESSEUR`), `GET /pointage/moi` (`PROFESSEUR`), `GET /pointage/professeur/:professeurId` (`DIRECTEUR`/`SECRETAIRE`), `GET /pointage` et `POST /pointage` (`DIRECTEUR`/`SECRETAIRE`), `GET /pointage/:id` (dont `PROFESSEUR` pour le sien), `PATCH /pointage/:id` (`DIRECTEUR`/`SECRETAIRE`), `DELETE /pointage/:id` (`DIRECTEUR`) |
 | Structure scolaire | `/etablissement`, `/niveau`, `/classe`, `/matiere`, `/professeur-matiere`, `/emploi-du-temps` |
 | Pédagogie & évaluations | `/cours`, `/cours-media` (upload MinIO), `/evaluation`, `/note`, `/parametre-notation`, `/bulletin`, `/bulletin-detail` |
 | Finance & paiements | `/transaction-financiere`, `/api-mvola`, `/api-orange-money` |

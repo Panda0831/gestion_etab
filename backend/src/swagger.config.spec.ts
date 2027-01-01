@@ -58,6 +58,67 @@ describe('Documentation Swagger (OpenAPI)', () => {
     expect(document.paths['/transaction-financiere']).toBeDefined();
     expect(document.paths['/bulletin/{id}/pdf']).toBeDefined();
     expect(document.paths['/fourniture']).toBeDefined();
+    expect(document.paths['/pointage/moi/arrivee']).toBeDefined();
+    expect(document.paths['/pointage/moi/depart']).toBeDefined();
+    expect(document.paths['/pointage/moi']).toBeDefined();
+    expect(document.paths['/pointage/professeur/{professeurId}']).toBeDefined();
+  });
+
+  it('documente le pointage des professeurs (routes, rôles et règles métier)', () => {
+    expect(document.info.description).toContain(
+      '## Pointage des professeurs et auto-pointage',
+    );
+    expect(document.info.description).toContain(
+      'POINTAGE_HEURE_LIMITE_ARRIVEE',
+    );
+    expect(
+      document.tags?.find((t) => t.name === 'Pointage')?.description,
+    ).toContain('auto-pointage');
+
+    expect(document.paths['/pointage/moi/arrivee']?.post?.tags).toEqual([
+      'Pointage',
+    ]);
+    expect(
+      document.paths['/pointage/moi/arrivee']?.post?.responses['200'],
+    ).toBeDefined();
+    expect(
+      document.paths['/pointage/moi/arrivee']?.post?.responses['409'],
+    ).toBeDefined();
+    expect(
+      document.paths['/pointage/moi/depart']?.post?.responses['404'],
+    ).toBeDefined();
+
+    const parametresListe = document.paths['/pointage']?.get?.parameters ?? [];
+    const nomsParametres = parametresListe.map((p) =>
+      'name' in p ? p.name : undefined,
+    );
+    for (const attendu of [
+      'date',
+      'dateDebut',
+      'dateFin',
+      'professeurId',
+      'statut',
+      'page',
+      'limit',
+    ]) {
+      expect(nomsParametres).toContain(attendu);
+    }
+  });
+
+  it('documente les filtres de recherche de GET /utilisateur', () => {
+    expect(document.info.description).toContain(
+      '## Recherche et filtres du personnel',
+    );
+    const parametres = document.paths['/utilisateur']?.get?.parameters ?? [];
+    const nomsParametres = parametres.map((p) =>
+      'name' in p ? p.name : undefined,
+    );
+    for (const attendu of ['search', 'role', 'roles', 'actif']) {
+      expect(nomsParametres).toContain(attendu);
+    }
+    expect(
+      document.tags?.find((t) => t.name === 'Utilisateurs')?.description,
+    ).toContain('recherche');
   });
 
   it('documente les réponses typées et leurs exemples pour les endpoints clés', () => {
