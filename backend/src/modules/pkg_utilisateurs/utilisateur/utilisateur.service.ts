@@ -11,6 +11,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import type { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { CreateUtilisateurDto } from './dto/create-utilisateur.dto';
 import { UpdateUtilisateurDto } from './dto/update-utilisateur.dto';
+import { QueryUtilisateurDto } from './dto/query-utilisateur.dto';
 
 const SALT_ROUNDS = 10;
 
@@ -59,9 +60,31 @@ export class UtilisateurService {
     }
   }
 
-  async findAll(etablissementId: string) {
+  async findAll(etablissementId: string, filtres: QueryUtilisateurDto = {}) {
+    const where: Prisma.UtilisateurWhereInput = { etablissementId };
+
+    if (filtres.roles && filtres.roles.length > 0) {
+      where.role = { in: filtres.roles };
+    } else if (filtres.role) {
+      where.role = filtres.role;
+    }
+
+    if (typeof filtres.actif === 'boolean') {
+      where.actif = filtres.actif;
+    }
+
+    const recherche = filtres.search?.trim();
+    if (recherche) {
+      where.OR = [
+        { nom: { contains: recherche, mode: 'insensitive' } },
+        { prenom: { contains: recherche, mode: 'insensitive' } },
+        { email: { contains: recherche, mode: 'insensitive' } },
+        { telephone: { contains: recherche, mode: 'insensitive' } },
+      ];
+    }
+
     const users = await this.prisma.utilisateur.findMany({
-      where: { etablissementId },
+      where,
       orderBy: { createdAt: 'desc' },
       include: {
         etablissement: { select: SELECT_ETABLISSEMENT_RESUME },

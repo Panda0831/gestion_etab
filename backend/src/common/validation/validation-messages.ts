@@ -77,7 +77,7 @@ const LIBELLES_CHAMPS: Record<string, string> = {
   page: 'Le numéro de page',
   limit: 'Le nombre d’éléments par page',
   search: 'Le terme de recherche',
-  roles: 'Les rôles',
+  roles: 'Le filtre de rôles',
   notes: 'La liste des notes',
   membres: 'Les membres',
   organisateurs: 'Les organisateurs',

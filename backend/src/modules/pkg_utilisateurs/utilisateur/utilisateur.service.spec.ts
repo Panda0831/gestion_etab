@@ -163,6 +163,91 @@ describe('UtilisateurService', () => {
         expect(u).not.toHaveProperty('motDePasse');
       }
     });
+
+    it('construit un OR insensible à la casse sur nom, prenom, email et telephone pour search', async () => {
+      await service.findAll(ETAB_A, { search: '  Rakoto  ' });
+
+      const appel = prisma.utilisateur.findMany.mock.calls[0][0];
+      expect(appel.where.etablissementId).toBe(ETAB_A);
+      expect(appel.where.OR).toEqual([
+        { nom: { contains: 'Rakoto', mode: 'insensitive' } },
+        { prenom: { contains: 'Rakoto', mode: 'insensitive' } },
+        { email: { contains: 'Rakoto', mode: 'insensitive' } },
+        { telephone: { contains: 'Rakoto', mode: 'insensitive' } },
+      ]);
+    });
+
+    it('ignore un search vide ou composé uniquement d’espaces', async () => {
+      await service.findAll(ETAB_A, { search: '   ' });
+      expect(prisma.utilisateur.findMany.mock.calls[0][0].where).toEqual({
+        etablissementId: ETAB_A,
+      });
+    });
+
+    it('filtre par rôle unique quand role est fourni (sans roles)', async () => {
+      await service.findAll(ETAB_A, {
+        role: RoleUtilisateur.PROFESSEUR,
+      });
+      expect(prisma.utilisateur.findMany.mock.calls[0][0].where).toEqual({
+        etablissementId: ETAB_A,
+        role: RoleUtilisateur.PROFESSEUR,
+      });
+    });
+
+    it('filtre par liste de rôles (in) quand roles est fourni et priorise roles sur role', async () => {
+      await service.findAll(ETAB_A, {
+        role: RoleUtilisateur.ELEVE,
+        roles: [RoleUtilisateur.PROFESSEUR, RoleUtilisateur.SECRETAIRE],
+      });
+      expect(prisma.utilisateur.findMany.mock.calls[0][0].where).toEqual({
+        etablissementId: ETAB_A,
+        role: { in: [RoleUtilisateur.PROFESSEUR, RoleUtilisateur.SECRETAIRE] },
+      });
+    });
+
+    it('ignore un tableau roles vide et retombe sur role', async () => {
+      await service.findAll(ETAB_A, {
+        role: RoleUtilisateur.COMPTABLE,
+        roles: [],
+      });
+      expect(prisma.utilisateur.findMany.mock.calls[0][0].where).toEqual({
+        etablissementId: ETAB_A,
+        role: RoleUtilisateur.COMPTABLE,
+      });
+    });
+
+    it('filtre sur actif=false (strictement false, pas ignoré) et actif=true', async () => {
+      await service.findAll(ETAB_A, { actif: false });
+      expect(prisma.utilisateur.findMany.mock.calls[0][0].where).toEqual({
+        etablissementId: ETAB_A,
+        actif: false,
+      });
+
+      await service.findAll(ETAB_A, { actif: true });
+      expect(prisma.utilisateur.findMany.mock.calls[1][0].where).toEqual({
+        etablissementId: ETAB_A,
+        actif: true,
+      });
+    });
+
+    it('combine tous les filtres tout en gardant etablissementId racine obligatoire', async () => {
+      await service.findAll(ETAB_A, {
+        search: '034',
+        roles: [RoleUtilisateur.PROFESSEUR],
+        actif: true,
+      });
+      expect(prisma.utilisateur.findMany.mock.calls[0][0].where).toEqual({
+        etablissementId: ETAB_A,
+        role: { in: [RoleUtilisateur.PROFESSEUR] },
+        actif: true,
+        OR: [
+          { nom: { contains: '034', mode: 'insensitive' } },
+          { prenom: { contains: '034', mode: 'insensitive' } },
+          { email: { contains: '034', mode: 'insensitive' } },
+          { telephone: { contains: '034', mode: 'insensitive' } },
+        ],
+      });
+    });
   });
 
   describe('findOne', () => {
