@@ -7,13 +7,15 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { RoleUtilisateur } from '@prisma/client';
 import { UtilisateurService } from './utilisateur.service';
 import { CreateUtilisateurDto } from './dto/create-utilisateur.dto';
 import { UpdateUtilisateurDto } from './dto/update-utilisateur.dto';
 import { StatutUtilisateurDto } from './dto/statut-utilisateur.dto';
+import { QueryUtilisateurDto } from './dto/query-utilisateur.dto';
 import { CurrentUser } from '../../pkg_auth/decorators/current-user.decorator';
 import type { JwtPayload } from '../../pkg_auth/decorators/current-user.decorator';
 import { Roles } from '../../pkg_auth/decorators/roles.decorator';
@@ -65,16 +67,49 @@ export class UtilisateurController {
   @Roles(...ROLES_CONSULTATION_LISTE)
   @ApiSecurise()
   @ApiOperation({
-    summary: 'Lister les utilisateurs de son établissement',
+    summary: 'Lister et rechercher les utilisateurs de son établissement',
     description:
-      'Réservé à la direction et à l’administration (directeur, secrétaire, comptable). Limité à l’établissement du jeton JWT, sans jamais exposer les mots de passe.',
+      'Réservé à la direction et à l’administration (directeur, secrétaire, comptable). Limité à l’établissement du jeton JWT, sans jamais exposer les mots de passe. Filtres cumulables : `search` (nom, prénom, email, téléphone, insensible à la casse), `role`, `roles` (séparés par des virgules, prioritaire sur `role`) et `actif` (`true`/`false`).',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    example: 'rakoto',
+    description:
+      'Recherche insensible à la casse sur nom, prénom, email et téléphone (max 100 caractères)',
+  })
+  @ApiQuery({
+    name: 'role',
+    required: false,
+    enum: RoleUtilisateur,
+    description: 'Filtrer sur un seul rôle',
+  })
+  @ApiQuery({
+    name: 'roles',
+    required: false,
+    type: String,
+    example: 'PROFESSEUR,SECRETAIRE',
+    description:
+      'Liste de rôles séparés par des virgules (prioritaire sur `role`)',
+  })
+  @ApiQuery({
+    name: 'actif',
+    required: false,
+    type: Boolean,
+    example: true,
+    description:
+      'Filtrer sur les comptes actifs (`true`) ou désactivés (`false`)',
   })
   @ApiListeDe(
     UtilisateurReponseDto,
     'Liste des utilisateurs de l’établissement connecté',
   )
-  findAll(@CurrentUser() user: JwtPayload) {
-    return this.utilisateurService.findAll(user.etablissementId);
+  findAll(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: QueryUtilisateurDto = {},
+  ) {
+    return this.utilisateurService.findAll(user.etablissementId, query ?? {});
   }
 
   @Get(':id')

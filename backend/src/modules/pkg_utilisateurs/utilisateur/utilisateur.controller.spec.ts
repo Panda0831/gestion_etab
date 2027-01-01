@@ -109,9 +109,27 @@ describe('UtilisateurController', () => {
       expect(service.create).toHaveBeenCalledWith(dto, ETAB_A);
     });
 
-    it('findAll scope sur l’etablissementId du JWT et n’accepte pas de query', async () => {
+    it('findAll scope sur l’etablissementId du JWT et applique des filtres vides par défaut', async () => {
       await controller.findAll(fabriquerUser(RoleUtilisateur.SECRETAIRE));
-      expect(service.findAll).toHaveBeenCalledWith(ETAB_A);
+      expect(service.findAll).toHaveBeenCalledWith(ETAB_A, {});
+
+      await controller.findAll(
+        fabriquerUser(RoleUtilisateur.DIRECTEUR, DIR_ID, ETAB_B),
+        undefined as unknown as Record<string, never>,
+      );
+      expect(service.findAll).toHaveBeenLastCalledWith(ETAB_B, {});
+    });
+
+    it('findAll transmet les filtres de query validés en gardant l’etablissementId du JWT (jamais celui de la query)', async () => {
+      const query = {
+        search: 'rakoto',
+        role: RoleUtilisateur.PROFESSEUR,
+        roles: [RoleUtilisateur.PROFESSEUR, RoleUtilisateur.SECRETAIRE],
+        actif: true,
+      };
+      await controller.findAll(fabriquerUser(RoleUtilisateur.COMPTABLE), query);
+      expect(service.findAll).toHaveBeenCalledWith(ETAB_A, query);
+      expect(service.findAll.mock.calls[0][0]).toBe(ETAB_A);
     });
 
     it('updateStatut transmet l’id, l’état actif et le JWT du directeur connecté', async () => {
