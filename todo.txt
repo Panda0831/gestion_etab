@@ -51,11 +51,11 @@ Légende :
 [ ] Fournitures scolaires : liste par niveau, quantités, publication aux parents
 
 --- Étape 4 : Gestion du Personnel & Enseignants ----------------------------
-[ ] Liste et recherche du personnel (Secrétaires, Comptables, Professeurs) — liste affichée, recherche non implémentée
+[x] Liste et recherche du personnel (Secrétaires, Comptables, Professeurs) — liste affichée, recherche non implémentée
 [x] Formulaire d'ajout de nouveau personnel avec choix de rôle (/auth/register) — invitation par email non faite
 [~] Affectation des professeurs aux matières (via direction) — classes non liées dans le schéma
 [x] Écran "personnel" branché sur /utilisateur + /auth/register (motDePasse), simulations retirées
-[ ] Pointage des professeurs (arrivée/départ, statut Présent/Absent/Retard) + historique
+[x] Pointage des professeurs (arrivée/départ, statut Présent/Absent/Retard) + historique
 
 --- Étape 5 : Gestion des Inscriptions / Admissions -------------------------
 [x] Interface de validation des demandes d'inscription en attente (/eleve/admissions) — réinscription non branchée
